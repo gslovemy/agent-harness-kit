@@ -1,0 +1,39 @@
+# 项目元数据（复制为 project.meta.yaml 并填写）
+
+project:
+  id: "<project-id>"           # 目录名：.agents/<project-id>/
+  display_name: ""
+  stack: ""                    # flutter | react | go | …
+  pack_path: ".agents/<project-id>"
+
+adapters:
+  link_script: "scripts/ai-config/link_adapters.sh"
+  claude_import: "@AGENTS.md"
+
+quality_gate:
+  file_glob: "*.dart"          # constitution_scan 扫 diff 的文件
+  constitution_rules: .agents/<project-id>/constitution.rules.json
+  analyze_cmd: "flutter analyze --no-fatal-infos"
+  gate_script: "scripts/ai-gates/quality_gate.sh"
+
+risk_tier:
+  l3_triggers:                 # Plan L3 信号词
+    - "payment"
+    - "auth"
+    - "2fa"
+  l3_rules:                    # L3 必读的 rules 文件名
+    - "flow-security.md"
+
+skills:
+  prefix: ""                   # 如 noah-；空则无前缀
+  routing: "skills/<prefix>feature-pipeline/references/routing.md"
+
+mcp:
+  example: "plugins/<project-id>/mcp.json.example"
+
+secrets:
+  local_env: ".agents/<project-id>/secrets.local.env"
+
+ci:
+  pr_gate_workflow: ".github/workflows/pr-gate.yml"
+  required_check_name: "pr-gate"

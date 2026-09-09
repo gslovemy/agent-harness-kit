@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "file_glob": "*.dart",
+  "allow_marker": "constitution-allow",
+  "rules": [
+    {
+      "id": "example-no-console",
+      "pattern": "console\\.log\\(",
+      "comment": "示例：JS/TS 项目可改为 *.ts 并调整规则"
+    }
+  ]
+}

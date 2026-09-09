@@ -1,0 +1,25 @@
+# ScoutBrief — 字段契约（通用）
+# Scout subagent 只读输出；status: ok | needs_clarification
+
+status: ok
+run_id: ""           # 必填：会话/run 标识
+feature: ""           # 可选：模块名
+intent: ""            # 必填：需求一句话
+
+exemplar:             # 可学习复用的 canonical
+  pages: []           # - path, why
+  widgets: []
+  docs: []
+
+grounding: []         # 当前编辑上下文；- path, deprecated, replace_with, notes
+
+must_reuse: []
+avoid_reinvent: []
+types: []             # - path, symbols
+skills_hint: []       # 建议挂载的专科 skill
+
+impact_surface:
+  allow: []
+  forbid: []
+
+open_questions: []    # needs_clarification 时必填

@@ -1,0 +1,33 @@
+# PR quality gate — copy to .github/workflows/pr-gate.yml and adjust setup steps
+name: pr-gate
+
+on:
+  pull_request:
+    branches: [main, master, develop]
+
+concurrency:
+  group: pr-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gate:
+    name: pr-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # TODO: setup language toolchain (Flutter / Node / Go …)
+      - name: Quality gate
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          BASE="origin/${GITHUB_BASE_REF}"
+          git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF}" || true
+          if git rev-parse --verify "$BASE" >/dev/null 2>&1; then
+            ./scripts/ai-gates/quality_gate.sh --base "$BASE"
+          else
+            ./scripts/ai-gates/quality_gate.sh
+          fi

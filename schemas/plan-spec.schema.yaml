@@ -1,0 +1,30 @@
+# PlanSpec — 字段契约（通用）
+# Planner subagent 只读输出；task_cards ≤ 5
+
+status: ok            # ok | needs_clarification
+run_id: ""
+risk_tier: L1         # L0 | L1 | L2 | L3
+approach: reuse_extend  # reuse_extend | clone_neighbor | greenfield
+
+skeleton:
+  create: []
+  edit: []
+
+constraints:
+  must_reuse: []
+  must_not: []
+
+skills_required: []
+checklists: []
+gates: []             # 指向 rules 文件名（不含路径）
+
+task_cards:
+  - id: T1
+    title: ""
+    files: []
+    acceptance: []
+
+needs_user_confirm: false   # L2/L3 必须 true
+impact_exception: null      # 动 forbid 面时非空且等人确认
+
+open_questions: []
