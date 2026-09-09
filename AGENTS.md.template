@@ -1,0 +1,37 @@
+# <project-id> Agent 约定
+
+本文件是**编码规范唯一主源**（Cursor / Claude Code / Codex 通用）。
+
+| 层 | 路径 | 谁改 |
+| ---- | ---- | ---- |
+| 宪法 | `AGENTS.md` | 只改这里 |
+| 通用 Kit | `.agents/kit/` | submodule / 升级时 diff 后 port |
+| 本项目包 | `.agents/<project-id>/` | rules / skills / agents / PROJECT-CHECKLIST |
+| 工具薄壳 | `.cursor/` `.claude/` `CLAUDE.md` | `scripts/ai-config/link_adapters.sh` 生成，禁止手改正文 |
+
+## 技术栈
+
+| 层 | 选型 | 约定 |
+| ---- | ---- | ---- |
+| （填写） | | |
+
+## 通用纪律
+
+- **最小 diff**：只改需求相关行。
+- 新建源文件交付前必须入库；默认不 `git commit`。
+- 证据不足禁止假装完成。
+
+## 术语（用户指令 → 动作）
+
+| 用户说 | 含义 |
+| ---- | ---- |
+| `$feature` / 按流水线 | `feature-pipeline` |
+| `$fix_bugs` / bug 修复 | `bug-triage` |
+| 提测检查 | `qa-handoff` |
+| 自我进化 / C→A | `evolve-gates` |
+
+可静态判定的项以 `scripts/ai-gates/quality_gate.sh` 为准。**LLM 审查不替代门禁**。
+
+## 密钥
+
+禁止把 secret 写进本文件。本机见 `.agents/<project-id>/secrets.local.env.example`。

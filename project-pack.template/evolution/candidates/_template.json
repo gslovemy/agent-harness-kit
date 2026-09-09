@@ -1,0 +1,10 @@
+{
+  "id": "example-new-rule",
+  "status": "proposed",
+  "pattern": "FIXME_EVOLVE",
+  "path_globs": [],
+  "seed_file": "src/example.ts",
+  "seed_line": "FIXME_EVOLVE();",
+  "expect": "fail",
+  "rationale": "C 层反复看到且可 grep。确认晋升前不要写入 constitution.rules.json。"
+}

@@ -25,12 +25,11 @@
 }
 ```
 
-## 本地跑（noah-app）
+## 本地跑（任意项目包）
 
 ```bash
-./.agents/noah-app/benchmarks/run_local.sh
+./scripts/ai-gates/run_benchmarks.sh
+# 项目附加校验：.agents/<id>/benchmarks/extra.sh
 ```
 
-## 与 Kit 关系
-
-Kit 只提供本 README + `cases/_template/`；具体 case 跟项目走。
+Kit 提供本 README、`cases/_template/`、`01-example-no-console`。业务 case 跟项目走。

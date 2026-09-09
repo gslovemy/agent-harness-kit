@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "file_glob": "*.dart",
+  "file_glob": "*",
   "allow_marker": "constitution-allow",
   "rules": [
     {

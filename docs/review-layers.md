@@ -8,9 +8,10 @@
 
 ## 飞轮（强制）
 
-1. C 层发现 **可静态判定、可复用** 的违规 → 晋升进 A（constitution_scan 或 custom_lint），并登记。
+1. C 层发现 **可静态判定、可复用** 的违规 → 晋升进 A，并登记。操作见 [evolution.md](evolution.md)（`evolve_propose.py` + 人确认）。
 2. 不可静态化 → 留在 review-checklist / 单测；**禁止**无限加长 C 层当门禁。
 3. A 已覆盖项：C 层人工审查可跳过。
+4. **禁止** Agent 在无人确认时改 `constitution.rules.json` / `AGENTS.md`。
 
 ## quality_gate 约定
 
@@ -22,6 +23,8 @@
 
 编码结束、宣称可交付前 **必须** 跑通；失败 **revise ≤2**，仍失败 → `blocked`。
 
+本机快反馈（不替代 CI）：`./scripts/ai-gates/pre_push.sh`（`--staged --skip-analyze` + 规范一致性）。
+
 ## CI
 
-提供 `.github/workflows/pr-gate.yml`（或等价）；在平台设为 **required check** 后，B 层才对 merge 硬生效。
+提供 `.github/workflows/pr-gate.yml`（或等价）；在平台设为 **required check** 后，B 层才对 merge 硬生效。未设 required 时用本机 pre-push 兜底，禁止自动合入。

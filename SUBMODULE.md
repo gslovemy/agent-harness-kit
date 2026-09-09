@@ -19,7 +19,8 @@
 mkdir -p .agents
 tar -xzf agent-workflow-kit-*.tar.gz -C /tmp
 cp -R /tmp/agent-workflow-kit/kit .agents/kit
-./scripts/ai-config/init_project_pack.sh my-app   # 需一并拷贝 scripts/ai-config
+.agents/kit/scripts/install_into_repo.sh
+./scripts/ai-config/init_project_pack.sh my-app
 ```
 
 ## 方式 B：Git Submodule（推荐）
@@ -30,6 +31,7 @@ cp -R /tmp/agent-workflow-kit/kit .agents/kit
 mkdir -p .agents
 git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
 git submodule update --init --recursive
+.agents/kit/scripts/install_into_repo.sh
 ./scripts/ai-config/init_project_pack.sh <project-id>
 ```
 

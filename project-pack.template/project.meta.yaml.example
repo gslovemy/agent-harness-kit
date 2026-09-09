@@ -11,10 +11,15 @@ adapters:
   claude_import: "@AGENTS.md"
 
 quality_gate:
-  file_glob: "*.dart"          # constitution_scan 扫 diff 的文件
+  file_glob: "*"               # 如 *.dart / *.ts / *.{ts,tsx}
   constitution_rules: .agents/<project-id>/constitution.rules.json
-  analyze_cmd: "flutter analyze --no-fatal-infos"
+  analyze_cmd: "skip"          # skip | flutter analyze --no-fatal-infos | npm test
+  analyze_scoped: false
   gate_script: "scripts/ai-gates/quality_gate.sh"
+
+kit:
+  version: "0.3.1"
+  path: .agents/kit
 
 risk_tier:
   l3_triggers:                 # Plan L3 信号词
@@ -29,6 +34,7 @@ skills:
   routing: "skills/<prefix>feature-pipeline/references/routing.md"
 
 mcp:
+  pack_template: ".agents/<project-id>/mcp.plugin.json"
   example: "plugins/<project-id>/mcp.json.example"
 
 secrets:

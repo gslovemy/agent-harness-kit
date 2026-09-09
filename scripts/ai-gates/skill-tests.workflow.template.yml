@@ -1,0 +1,63 @@
+# Copy to .github/workflows/skill-tests.yml
+name: skill-tests
+
+on:
+  pull_request:
+    paths:
+      - "scripts/ai-gates/**"
+      - "scripts/ai-config/**"
+      - ".agents/**/constitution.rules.json"
+      - ".agents/**/benchmarks/**"
+      - ".agents/**/skills/**"
+      - ".agents/**/hooks/**"
+      - ".agents/**/project.meta.yaml"
+      - ".agents/kit/**"
+      - "AGENTS.md"
+      - "plugins/**/rules/00-*-agents.mdc"
+      - ".github/workflows/skill-tests.yml"
+  push:
+    branches: [main, master, develop]
+    paths:
+      - "scripts/ai-gates/**"
+      - "scripts/ai-config/**"
+      - ".agents/**/constitution.rules.json"
+      - ".agents/**/benchmarks/**"
+      - ".agents/**/skills/**"
+      - ".agents/**/hooks/**"
+      - ".agents/**/project.meta.yaml"
+      - ".agents/kit/**"
+      - "AGENTS.md"
+      - "plugins/**/rules/00-*-agents.mdc"
+
+concurrency:
+  group: skill-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skill-tests:
+    name: skill-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: AI config consistency
+        run: ./scripts/ai-config/check_ai_consistency.sh
+      - name: Constitution scan tests
+        run: python3 -m unittest discover -s scripts/ai-gates/tests -p "test_*.py" -v
+      - name: Project skill unittests (optional)
+        run: |
+          set -euo pipefail
+          found=0
+          for d in .agents/*/skills/*/tests; do
+            [[ -d "$d" ]] || continue
+            found=1
+            python3 -m unittest discover -s "$d" -p "test_*.py" -v
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "no skill tests"
+          fi
+      - name: Agent mini-benchmarks
+        run: ./scripts/ai-gates/run_benchmarks.sh

@@ -16,7 +16,7 @@
 | 0.2 | 项目包目录 | [ ] | `.agents/<project-id>/` |
 | 0.3 | `project.meta.yaml` | [ ] | 见同目录 example |
 | 0.4 | Kit 已接入（可选 submodule） | [ ] | `.agents/kit/` |
-| 0.5 | `link_adapters.sh` 指向本项目包 | [ ] | `scripts/ai-config/` |
+| 0.5 | `link_adapters.sh` 自动发现本包 | [ ] | 无需改脚本里的项目名；多包设 `AGENTS_PROJECT_ID` |
 | 0.6 | 薄壳软链可用 | [ ] | `.cursor/skills` `.claude/skills` `CLAUDE.md` |
 | 0.7 | `.gitignore` 白名单项目包 | [ ] | 密钥文件排除 |
 
@@ -108,8 +108,8 @@
 
 | # | 项 | 状态 | 说明 |
 |---|-----|------|------|
-| 7.1 | MCP 清单 | [ ] | Figma / 文档 / API … |
-| 7.2 | mcp.json.example（占位符） | [ ] | 无 secret 入库 |
+| 7.1 | MCP 清单 | [ ] | 写 `.agents/<id>/mcp.plugin.json`（无则空清单） |
+| 7.2 | Plugin 变量 | [ ] | `plugin.variables.json`；无 secret 入库 |
 | 7.3 | secrets.local.env.example | [ ] | 项目包内 |
 | 7.4 | Team Plugin variables（若用 Cursor） | [ ] | sync_plugin.sh |
 | 7.5 | 换机 export/import 测过 | [ ] | |
