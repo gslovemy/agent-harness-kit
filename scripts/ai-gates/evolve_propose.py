@@ -195,14 +195,19 @@ def cmd_scaffold(info: dict[str, str], cand_path: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Propose C→A promotions (human-gated)")
-    parser.add_argument("--root", default=None)
+    # --root 放公共父 parser，主命令与子命令都继承，允许 `--root` 出现在子命令前或后
+    # （quality_gate.sh 调 `archive-last --root <ROOT>`，参数在子命令之后）。
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--root", default=None)
+    parser = argparse.ArgumentParser(
+        description="Propose C→A promotions (human-gated)", parents=[common]
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("summarize")
-    sub.add_parser("archive-last")
-    p_check = sub.add_parser("check")
+    sub.add_parser("summarize", parents=[common])
+    sub.add_parser("archive-last", parents=[common])
+    p_check = sub.add_parser("check", parents=[common])
     p_check.add_argument("--from", dest="cand", required=True)
-    p_sc = sub.add_parser("scaffold")
+    p_sc = sub.add_parser("scaffold", parents=[common])
     p_sc.add_argument("--from", dest="cand", required=True)
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else Path.cwd()
