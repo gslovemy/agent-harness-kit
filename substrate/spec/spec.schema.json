@@ -1,0 +1,76 @@
+{
+  "$comment": "精简自定义 schema(非 JSON-Schema draft,仅需 stdlib json.load 可读)。描述 spec.json 结构,M1/M2/M6 共享契约。校验逻辑以 scripts/ai-gates/spec_lint.py 为准。",
+  "title": "AI-SDLC spec.json (阶段1 需求 handoff 契约)",
+  "type": "object",
+  "required": ["req_id", "goal", "scope", "risk_tier", "domain", "acceptance_criteria"],
+  "lint_fail_if": [
+    "acceptance_criteria 缺失或为空数组",
+    "risk_tier(风险面) 缺失或为空",
+    "scope 缺失或为空",
+    "domain 含 'finance' 但 nfr 缺失或为空"
+  ],
+  "properties": {
+    "req_id": {
+      "type": "string",
+      "desc": "全链路追溯锚点,唯一,如 R-123"
+    },
+    "goal": {
+      "type": "string",
+      "desc": "一句话价值目标,非实现细节"
+    },
+    "scope": {
+      "type": "string",
+      "desc": "改动范围与边界(明确不做什么)"
+    },
+    "risk_tier": {
+      "type": "string",
+      "enum": ["L0", "L1", "L2", "L3"],
+      "desc": "风险面判档;L2/L3 需人确认"
+    },
+    "domain": {
+      "type": "array",
+      "items": { "type": "string" },
+      "desc": "领域标签;资金相关必须含 'finance'",
+      "example": ["finance", "market", "i18n"]
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "min_items": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "type": "string", "desc": "如 AC-1" },
+          "text": { "type": "string", "desc": "可观测、可判定的完成断言" },
+          "nfr": { "type": "boolean", "desc": "是否非功能性条目;缺省 false" }
+        }
+      }
+    },
+    "nfr": {
+      "type": "array",
+      "desc": "非功能需求;domain 含 'finance' 时必须至少 1 条",
+      "items": {
+        "type": "object",
+        "required": ["id", "text"],
+        "properties": {
+          "id": { "type": "string", "desc": "如 NFR-1" },
+          "text": { "type": "string" }
+        }
+      }
+    }
+  },
+  "example": {
+    "req_id": "R-123",
+    "goal": "提现页金额校验防超额与舍入资损",
+    "scope": "lib/features/withdraw/ 的输入与提交;不改后端契约",
+    "risk_tier": "L3",
+    "domain": ["finance"],
+    "acceptance_criteria": [
+      { "id": "AC-1", "text": "金额超过可用余额时提交禁用并提示余额不足", "nfr": false },
+      { "id": "AC-2", "text": "向上舍入到分,用户应付不因舍入少收", "nfr": false }
+    ],
+    "nfr": [
+      { "id": "NFR-1", "text": "金额计算全程 Decimal,禁止 double 参与账务运算" }
+    ]
+  }
+}

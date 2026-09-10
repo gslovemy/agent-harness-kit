@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://noah-app/kit/pillars/metrics.schema.json",
+  "title": "Metrics",
+  "description": "支柱二·评估与可观测 的过程度量 + Agent 信任评分产物（scripts/ai-gates/metrics.py 输出）。读取 project-pack 的 evolution/journal 归档 + last-scan.json（只读，绝不修改），按 rule.id 聚合命中分布，并给每条规则轨道一个可解释的信任评分雏形，喂支柱三·注意力经济学（风险档 × 信任档）。数据缺失时输出空结构、退出 0。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["generated_at", "source", "rules", "totals", "trust"],
+  "properties": {
+    "generated_at": {
+      "type": "string",
+      "description": "生成时刻，UTC ISO-8601（形如 2026-09-10T12:00:00Z）。"
+    },
+    "source": {
+      "type": "object",
+      "description": "度量数据来源快照，便于复现与审计。",
+      "additionalProperties": false,
+      "required": ["evolution_dir", "journal_files", "last_scan_present"],
+      "properties": {
+        "evolution_dir": {
+          "type": "string",
+          "description": "读取的 evolution 目录绝对路径；缺失时为空串。"
+        },
+        "journal_files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "成功解析的 journal/*.json 归档数（坏 JSON 已跳过、不计入）。"
+        },
+        "last_scan_present": {
+          "type": "boolean",
+          "description": "evolution/last-scan.json 是否存在且被纳入统计。"
+        },
+        "skipped_files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "因坏 JSON 被跳过的文件数（可选，健壮性可观测）。"
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "按 rule.id 聚合的命中分布，按 hits 降序。每项是一条已晋升规则（A 档）在门禁历史中的触发画像。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "hits", "overturns", "true_hits", "distinct_files"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "规则 id（rule.id），如 no-magic-color。",
+            "minLength": 1
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "该规则在全部来源中的命中次数（violation 条数，含重复文件/行）。"
+          },
+          "overturns": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "被人工推翻/判为误报的命中数——仅当 journal violation 带标注字段（overturned / false_positive / fp==true，或 status=='overturned'）时统计；无标注则恒为 0（占位口径）。"
+          },
+          "true_hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "hits - overturns，视为真实有效命中。"
+          },
+          "distinct_files": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "命中涉及的不同文件数，反映规则触及面。"
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "description": "全局汇总。",
+      "additionalProperties": false,
+      "required": ["captured", "rules_tracked", "overturns"],
+      "properties": {
+        "captured": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "捕获的门禁命中总数（所有规则 hits 之和）——过程度量『捕获率』的分子来源。"
+        },
+        "rules_tracked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "出现过命中的规则轨道数。"
+        },
+        "overturns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "被人工推翻的命中总数（占位口径，同上）。"
+        }
+      }
+    },
+    "trust": {
+      "type": "array",
+      "description": "每条规则轨道的信任评分雏形，按 score 降序。喂支柱三注意力经济学：高分轨道可抽样放行，低分轨道深审。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["track", "score", "hits", "overturns", "basis"],
+        "properties": {
+          "track": {
+            "type": "string",
+            "description": "轨道标识；当前口径 = rule.id。",
+            "minLength": 1
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "信任评分 ∈ [0,1]。公式：(hits - overturns) / (hits + smoothing)，smoothing 见 basis。命中多且无推翻→趋近 1；推翻多或样本少→偏低。"
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "评分所用命中次数。"
+          },
+          "overturns": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "评分所用推翻次数。"
+          },
+          "basis": {
+            "type": "string",
+            "description": "评分口径的一句话说明（公式 + 平滑常数 + 样本量释义），保证可解释、不玄学。"
+          }
+        }
+      }
+    }
+  }
+}

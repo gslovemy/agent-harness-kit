@@ -1,344 +1,329 @@
-# AI-SDLC Blueprint v0.2 — Flutter 移动端研发内环
+# AI-SDLC Blueprint v0.3 — 面向 Agent 舰队的研发全流程
 
 > **📌 Kit 归档快照**:本文是 noah-app `doc/ai-sdlc-blueprint.md` 的版本快照,随 kit 归档,供跨项目**对照方案演进**。规范真源在 noah-app 仓;文内相对链接(`../AGENTS.md` 等)指向 **noah-app 仓库结构**,在本 kit 仓不可点,仅作方法论参考。版本演进见本文件 git 历史。
 
 > 本文是**方案蓝图 / 团队评审底稿**,不是编码宪法。编码细则以根 [`AGENTS.md`](../AGENTS.md) 为准,日常地图见 [`doc/ai-engineering-quickstart.md`](ai-engineering-quickstart.md)。
 >
-> **v0.2 范围**:面向**移动端 · Flutter(Dart)**,聚焦**研发内环**(需求→规划→编码→测试→评审→门禁)+ 自升级飞轮。
-> **暂搁为扩展**(见 §14):Kotlin/原生、商店合规、包体积、ANR/crash-free、灰度发布、事故回滚。
+> **范围**:移动端 · Flutter(Dart)研发内环。**暂搁为扩展**(§17):Kotlin/原生、商店合规、包体积、ANR/crash-free、灰度发布、事故回滚。
 >
-> 命名:**AI-SDLC Kit**(现有 `.agents/kit` 的超集)。noah-app 为参考实现。
+> **v0.2 → v0.3 变化**:取景框从"AI 辅助人的流水线"翻转为**"人监督 Agent 舰队"**。引入**三层结构**(支柱/编排/基质);阶段重述为**验证契约**;新增**并发协调**;上下文、评估、注意力经济学提为**三根支柱**;门禁演进为**分层可验证**;新增两条**抗腐化原则**。v0.2 的耐用机制(场景矩阵、spec 前置、飞轮五能力、测试分层)作为**基质**保留。
 
 ---
 
 ## 0. 一页读懂
 
-现有体系强在**右移**(coding 之后的 commit/CI 门禁),薄在**左移**(需求/规划前期)与**场景化**(真实研发是场景驱动,不是每次走完整流水线)。缺陷修复成本随阶段指数上升(需求≈1、coding≈10、CI≈100),因此本蓝图把质量活动尽量前移,并用**场景矩阵**把流程裁剪到"够用即可"。
+**核心判断**:代码生成正在商品化,价值转向 **"说清楚(spec)+ 验得住(verification)+ 喂得准(context)+ 管得住注意力"**。因此研发体系的取景框要从"AI 在各阶段帮一把、人来编排"翻转为 **"Agent 舰队自主执行、人和门禁在边界验证"**。
 
-**v0.2 三条主线**:
-
-1. **阶段主线**(§4):研发内环 8 个阶段(0–7),每阶段套模板"AI 角色 / 产物 / 门禁·eval / 可迁移拆分"。
-2. **场景主线**(§3):把真实研发场景映射到裁剪过的路径(golden paths),复用 noah 已有专科 skill。
-3. **自升级主线**:spec 前置+追溯(§5)为语义质量的左移锚点;飞轮(§7)让规则与流程**自己进化**。
-
-**相对 v0.1 的变化**:去掉服务端/Kotlin/发布运营正文;新增场景矩阵;spec 前置+追溯提为主线;飞轮扩成五能力自升级;测试分层;design-to-UI 显式化;发布运营侧收入 §14 扩展占位。
-
----
-
-## 1. 设计原则(七条,全程适用)
-
-1. **政策即数据**:约定写进 git,不写在某次对话;人/Agent/脚本读同一份。
-2. **左移 + 右移并存**:前期预防(spec/plan/test-first)+ 末端强制(门禁/CI 墙);二者不互相替代。
-3. **场景驱动、阶段兜底**:命中场景走裁剪路径;命中不了才走完整流水线(专科优先,见 §3)。
-4. **单一真源 + 追溯主线**:`req_id` 串起 `spec→plan→test-cases→diff→gate`;**spec 为语义真源**,用例由其生成,代码向其对齐。
-5. **风险档驱动流程深度**:L0 直通、L3 全套;不仅决定"要不要人确认",还决定"跑多重流水线"。
-6. **飞轮自升级**:反复出现的错既喂右(门禁)也喂左(plan/spec/coding);且飞轮**自己会晋升、退役、调阈值、发现新场景、度量自身有效性**(§7)。
-7. **过程可度量**:门禁捕获率、误报率、人工推翻率入库,用数据调审查深度;**质量机制自身也被检验**(mutation / eval-of-evals)。
-
----
-
-## 2. 阶段与场景:两张图
-
-**阶段主线(内环 substrate)**:
+**三层结构**(本版组织主轴):
 
 ```text
-需求 ─►〔0 知识底座:宪法 + 索引,横切全程〕
-  │
-  ▼ 1 需求接入   需求 → spec.md(含 acceptance_criteria)         [门禁:spec 完整性 lint]
-  ▼ 2 规划拆分   Scout → Plan(≤5 卡,L0-L3)+ 由验收标准生成用例草案 [eval:plan 质量]
-  │  ← L2/L3 人确认
-  ▼ 3 编码       按卡编码 + test-first(码到草案用例绿)+ 检索规则   [实时提示可选 + 编译]
-  ▼ 4 本机自测   跑分层用例 + A/B/C 门禁                           [门禁:红/绿,不可绕]
-  ▼ 5 评审       LLM 复查 2 轮 + 人工 + 生成 PR                    [CODEOWNERS + 语义]
-  ▼ 6 集成 CI    pr-gate + gitleaks(required check)               [门禁:合并必过]
-  ▼ 7 提测验收   真机走查 + 跑用例 + 缺口→补充回填                [证据:设备/抓包]
-        └──── 9(飞轮/度量)反哺 0/1/2/3(左)与 4/6(右)────┘
+┌──────────────────────────────────────────────┐
+│ 支柱层(横切,始终在)                          │
+│   ① 上下文与记忆   ② 评估与可观测   ③ 注意力经济学 │
+├──────────────────────────────────────────────┤
+│ 编排层(Agent 舰队驱动)                        │
+│   多 Agent 并行 · 阶段=验证契约 · 并发协调(合并/冲突/去重)│
+├──────────────────────────────────────────────┤
+│ 基质层(耐用机器,来自 v0.2)                    │
+│   场景矩阵 · spec 前置+追溯 · 阶段契约 · 门禁 A/B/C · 飞轮 │
+└──────────────────────────────────────────────┘
 ```
 
-**场景主线(真实入口)**:你开口 → 命中场景 → 走裁剪路径(§3);命中不了 → 走完整 1→7。
+读法:**基质**提供确定性机器,**编排**让 Agent 舰队在其上跑,**支柱**横切支撑三者。人的位置从"每步执行"上移到"边界验证 + 歧义仲裁"。
 
 ---
 
-## 3. 场景矩阵(golden paths)★ 本版核心新增
+## 1. 设计原则(九条)
 
-真实研发不是每次走完整 8 阶段,而是一堆**场景**,各走裁剪路径。kit 提供**"场景→路径"矩阵**,项目包填具体 skill。noah 已有专科 skill,收编如下;缺的补齐:
+1. **政策即数据**:约定进 git,人/Agent/脚本读同一份。
+2. **左移 + 右移并存**:前期预防 + 末端强制,不互相替代。
+3. **场景驱动、阶段兜底**:命中场景走裁剪路径,兜底走完整流水线。
+4. **单一真源 + 追溯主线**:`req_id` 串 `spec→plan→test→diff→gate`,spec 为语义真源。
+5. **人监督 Agent 舰队(本版核心)**:Agent 自主跑阶段,人只在 handoff 验证;人的角色 = 意图澄清者 + 边界验证者 + 歧义仲裁者。
+6. **注意力是最稀缺资源**:按 `风险档 × 信任档` 分配人审;高信任低风险自动放行/抽样,低信任或高风险深审。
+7. **分层可验证**:能确定性判就不用可执行,能可执行就不用语义;语义判定必须可复现(eval)。
+8. **骑标准,别造轮子**:优先收敛标准(AGENTS.md / MCP / skills),最小自造面。
+9. **优雅拆脚手架**:模型变强则主动退役规则、精简流程;门禁/流程定期体检,防过度流程化。
 
-| 研发场景 | 裁剪路径(跑哪些阶段) | 对应 skill / 状态 |
+---
+
+## 2. 支柱一 · 上下文与记忆
+
+**为什么是支柱**:"AI 与项目协调得好不好",约九成取决于它对代码库/决策史/实时数据的掌握。v0.2 把索引放在"阶段 0 附属",本版**提为独立支柱**。
+
+| 能力 | 内容 | 归属 |
 | ---- | ---- | ---- |
-| 改一句文案(L0) | 3 编码 → 4 门禁 | 直通,跳过 spec/plan/review |
-| **设计稿转 UI** | 结构+截图 → 3 编码 → 真机对稿门禁 | [`noah-design-to-ui`](../.agents/noah-app/skills/noah-design-to-ui) ★ |
-| **bug 定位修复** | 定位 → 最小补丁 → 4 门禁;默认不 commit | [`noah-bug-triage`](../.agents/noah-app/skills/noah-bug-triage) ★ |
-| **接口联调** | 契约(Swagger/抓包)→ 改 Repository/Model → 4 门禁 | [`noah-api-contract`](../.agents/noah-app/skills/noah-api-contract) ★ |
-| **i18n 文案** | 登记/翻译事务 → 最小 arb 上传 | [`noah-i18n-register`](../.agents/noah-app/skills/noah-i18n-register) / [`noah-i18n-translate`](../.agents/noah-app/skills/noah-i18n-translate) ★ |
-| **热路径性能** | diff 勾 P0 → Profile 前后对比 | [`noah-perf-check`](../.agents/noah-app/skills/noah-perf-check) ★ |
-| 提测 | Review → 真机走查 → 总报告 | [`noah-qa-handoff`](../.agents/noah-app/skills/noah-qa-handoff) ★ |
-| **纯重构(行为不变)** | 特征测试锁行为 → 重构 → diff 行为等价 | ○ 待补 |
-| **Flutter/插件/Gradle 升级** | Spike 验证 → 回归全测 → 门禁 | ○ 待补(移动内环高频痛点) |
-| **Spike/POC** | 明确"用完即弃",跳过多数门禁但**禁止直接进主干** | ○ 待补 |
-| 新页/新流程(无专科入口) | 完整 1→7 流水线 | [`noah-feature-pipeline`](../.agents/noah-app/skills/noah-feature-pipeline) ★ |
+| 代码语义索引 | Dart 仓库检索,供 Scout/编码复用现有件、少造轮子 | kit 定接口,项目选实现 |
+| 决策记忆 | ADR / 过往 PR 理由 / 已否决方案,防重复踩坑 | project-pack |
+| 实时数据/工具 | **押注 MCP** 作为工具与数据接入标准(Figma/抓包/文档),不自造 | kit(MCP 清单) |
+| 新鲜度 SLA | 索引/记忆随代码演进重建,过期则门禁警示 | kit |
 
-**原理**(专科优先):命中关键词就**整包移交**那条路径,避免"又侦察又对稿、流程套流程"。矩阵进 `kit`(通用形状),路径内的领域 skill 进 `project-pack`。大厂叫 **golden paths / paved roads**(Spotify):常见场景给一条铺好的路。
+**原理**:把上下文当基础设施建,而不是每次对话临时喂。骑 MCP 标准,避免生态收敛后自造接口沦为维护负担。
+
+**MCP 的适用边界(重要,防用错)**:判据只有一条——**这条边的调用方是不是 LLM/Agent**。
+- **agent ↔ 能力/数据**(Scout/编码 agent 去够 Figma、抓包、代码索引、第三方工具):用 **MCP**——要的是运行期发现、可插拔、跨工具标准化(N×M → N+M)。
+- **确定性 code ↔ code**(门禁 `constitution_scan`、飞轮、追溯等基质 plumbing):**保持类型化接口 / CLI**——要的是速度、编译期安全、可测;走 MCP 等于把"一次函数调用"退化成"让模型猜要不要调",纯亏。
+- 一句话:**MCP 只用于 agent-facing 的那条缝,确定性基质件不 MCP 化**,否则把本该确定/毫秒级/可测的机器做重做脆。MCP 底层也是接口(JSON-RPC),它是"为 agent↔工具特化的接口协议",不是接口的替代品。
 
 ---
 
-## 4. 逐阶段详解(内环 0–7)
+## 3. 支柱二 · 评估与可观测
 
-> 四要素:**AI 角色 / 产物 / 门禁·eval / 可迁移拆分**。产物默认本机临时(不入库)除非注明。★=已有 ◐=部分 ○=待建。
+**为什么是支柱**:"你改不动你测不了的东西"同样适用于 AI 系统自身。没有 eval,agent/prompt 一改就退化没人知道。
 
-### 阶段 0 — 知识底座(横切全程)
-- **AI 角色**:随时被检索的规范与代码知识源。
-- **产物**:`AGENTS.md`(宪法,入库)、`rules/*`、**code-index**(Dart 语义索引,○)。
-- **门禁·eval**:`check_ai_consistency`(宪法↔Plugin 正文一致);索引新鲜度 SLA(○)。
-- **可迁移拆分**:宪法模板、检索接口约定 → `kit`;领域 rules、索引实现 → `project-pack`。
-- **现状**:★宪法与一致性校验;○ 代码索引。
+| 能力 | 内容 |
+| ---- | ---- |
+| 离线 eval | 给 scout/planner/spec/reviewer 各阶段跑固定输入→期望,纳入 `run_benchmarks` |
+| 在线度量 | 过程度量:门禁捕获率 / 误报率 / 人工推翻率 / 返工率 / 逃逸缺陷率(复用 `evolution/journal`) |
+| eval-of-evals | 检验"质量机制本身有没有鉴别力"(变异测试 / 校准) |
+| **Agent 信任评分** | 由上述度量算出每条路径/每个 Agent 的可信度 → 喂支柱三的注意力分配 |
 
-### 阶段 1 — 需求接入(Spec)
-- **AI 角色**:把口述需求转成**可测验收标准**。
-- **产物**:`spec.md`(每需求一份;字段:目标、范围、`acceptance_criteria[]`、`nfr[]`(性能/i18n)、风险面、`req_id`)。**建议入库**。
-- **门禁·eval**:**spec 完整性 lint**——无验收标准 / 无风险面 / 资金域缺 NFR → 拦。
-- **可迁移拆分**:`spec.md` 模板 + 校验 → `kit`;领域验收字段(资金舍入方向)→ `project-pack`。
-- **现状**:○ 待建。**最高杠杆**:语义正确性现在唯一检查点是末端人工验收(见 §5)。
-
-### 阶段 2 — 规划拆分(Plan)+ 用例草案
-- **AI 角色**:Scout 只读摸底 → Planner 拆卡、定风险档、**由验收标准生成测试用例草案**。
-- **产物**:`scout.yaml`、`plan.yaml`(每卡带 `acceptance_criteria`、`blast_radius`、`risk_tier`)、**`test-cases.yaml`**(先失败草案,每条 `trace: <req_id>#<criteria_id>`)。
-- **门禁·eval**:**plan eval**(风险档判对没、影响文件识别准没、是否遗漏 `lib/common`);用例草案须逐条反指验收标准。
-- **可迁移拆分**:scout/plan/test-case schema + plan eval 框架 → `kit`;`l3_triggers`、模块地图 → `project-pack`。
-- **现状**:◐ 有 Plan/风险档;○ 无 `acceptance_criteria`/`blast_radius` 字段、无 plan eval、无用例草案。
-
-### 阶段 3 — 编码(Code)
-- **AI 角色**:按卡编码;**test-first**(先让草案用例失败,码到绿);生成时按当前文件**检索**相关规则。
-- **产物**:`git diff` + **先写的失败单测**。
-- **门禁·eval**:实时提示(可选,见 §8 注)+ 编译。
-- **可迁移拆分**:test-first 流程、检索注入约定 → `kit`;金额/2FA 编码细则 → `project-pack`。
-- **现状**:◐ 编码有;○ test-first 前置、生成时检索。
-
-### 阶段 4 — 本机自测(Verify · local)
-- **AI 角色**:跑分层用例 + 跑门禁,失败三态(缺输入→问 / 阻塞 / revise)。
-- **产物**:分层测试报告、`last-scan.json`(不入库)。
-- **门禁·eval**:**A/B/C 门禁**(§8)+ **用例质量门禁**(覆盖增量 / 变异测试,○)。
-- **可迁移拆分**:门禁引擎、eval harness → `kit`;`constitution.rules.json`、`analyze_cmd` → `project-pack`。
-- **现状**:★A/B/C 门禁;○ 用例质量门禁。
-
-### 阶段 5 — 评审(Review · 2 轮)+ PR
-- **AI 角色**:LLM **两轮复查**——第一轮结构(复用、架构、语义;门禁已覆盖的跳过),第二轮深层(第一轮修完暴露的二阶问题);生成 PR 摘要。
-- **产物**:review 意见、PR 描述。
-- **门禁·eval**:CODEOWNERS(资金/`lib/common` 强制指定审查人)+ 语义复查。移动侧审查项:主线程重活/jank、Stream/Controller 未 dispose、状态写入越界。
-- **可迁移拆分**:两轮 review 提示与 checklist、PR 模板 → `kit`;领域高危清单 → `project-pack`。
-- **现状**:◐ 有 review;○ 两轮固化、CODEOWNERS 强制。
-
-### 阶段 6 — 集成 CI(Integrate)
-- **AI 角色**:—(纯自动)。
-- **产物**:CI 报告。
-- **门禁·eval**:**required check**(`pr-gate`=constitution+analyze、`gitleaks`);合并必过(GitLab CE 免费"Pipelines must succeed";GitHub 私有仓需 Pro 才能立墙)。
-- **可迁移拆分**:CI 模板、gate 脚本 → `kit`;分支策略、runner → `project-pack`。
-- **现状**:★(见 [`.gitlab-ci.yml`](../.gitlab-ci.yml)、[`pr-gate.yml`](../.github/workflows/pr-gate.yml))。
-
-### 阶段 7 — 提测验收(QA / Acceptance)
-- **AI 角色**:按分层用例真机走查、抓包;暴露草案未覆盖的缺口 → **补充新用例并回填**永久回归集。
-- **产物**:Gate 报告、补充用例(回填 `test-cases.yaml`)。
-- **门禁·eval**:证据强制(真机截图 / 抓包;缺则写阻塞,禁止用 widget 测试图冒充);P0 未清则拦。
-- **可迁移拆分**:提测流程 → `kit`;设备(Pixel 6a / iPhone)、用例库 → `project-pack`([`device-qa`](../.agents/noah-app/rules/device-qa.md))。
-- **现状**:★[`noah-qa-handoff`](../.agents/noah-app/skills/noah-qa-handoff);○ 用例回填闭环。
+**原理**:度量既驱动飞轮自度量(§10 能力⑤),又是注意力经济学(§4)的数据底座。中枢化,不做侧项。
 
 ---
 
-## 5. 核心主线:Spec 前置 + 追溯单一真源 ★
+## 4. 支柱三 · 注意力经济学
 
-**问题**:门禁能判"有没有写魔法色"(形式),判不了"手续费算对没"(语义)。语义正确性现在唯一检查点是**末端人工验收(1000 档)**。
+**为什么是支柱**:Agent 产出量将大到**逐条人审不可行**。必须把人的注意力当预算分配。
 
-**对策**:把它左移成 plan 阶段的**可测契约**,并用一条追溯主线把产物串起、缺链则拦:
+**分配公式**:审查深度 = f(**风险档 L0–L3**, **信任档 T0–T3**)。
+
+| | 低风险(L0/L1) | 高风险(L2/L3) |
+| ---- | ---- | ---- |
+| **高信任(T2/T3)** | 自动放行 / 抽样验证 | 人审边界 + 门禁 |
+| **低信任(T0/T1)** | 门禁 + 轻审 | **深审 + 强制人确认** |
+
+- **信任档**来自支柱二的 Agent 信任评分(该路径历史门禁通过率、返工率、逃逸缺陷率)。
+- **human-on-the-boundary**:人看**意图澄清**与**高风险/高歧义边界**,不看每个 PR。
+- 抽样验证:对自动放行的部分做随机抽检,反哺信任评分(防信任漂移)。
+
+**原理**:把 v0.2 的"风险档决定人确认"升级为"风险 × 信任决定注意力投放",让稀缺的人审花在刀刃上。
+
+---
+
+## 5. 编排层 · Agent 舰队 + 并发协调
+
+### 5.1 阶段 = 验证契约
+
+阶段不再是"人一步步做",而是 **Agent 交接(handoff)时必须为真的断言 + 谁来验证**:
+
+| 阶段 | handoff 契约(完成即为真) | 验证者 |
+| ---- | ---- | ---- |
+| 1 需求 | `spec.md` 有验收标准 + 风险面(资金域含 NFR) | spec lint |
+| 2 规划 | plan 卡带 `acceptance_criteria`/`blast_radius`/`risk_tier`;用例草案逐条 trace | plan eval + L2/L3 人确认 |
+| 3 编码 | 草案用例由红转绿;diff 最小;新建 dart 已 `git add` | 编译 + 门禁预检 |
+| 4 自测 | A/B/C 门禁绿;分层用例过;用例质量达阈值 | 门禁(不可绕) |
+| 5 评审 | 两轮 review 结清;CODEOWNERS 到位 | 人 + LLM(按信任档定深度) |
+| 6 CI | required check 全绿 | 服务端墙 |
+| 7 提测 | 分层用例真机走过;缺口回填;P0 清零;有证据 | 人 + 设备/抓包 |
+
+### 5.2 并发协调(v0.2 完全缺,本版新增)
+
+未来最痛的不是"AI 写不出",而是**多个 Agent 并行产出如何协调进主干**:
+
+| 问题 | 机制 |
+| ---- | ---- |
+| **隔离** | 每任务独立 worktree/分支,契约链各自跑 |
+| **语义去重** | 两 Agent 各造相似 widget → 在 spec/plan 层用追溯主线 + 上下文索引发现重复意图,合并任务 |
+| **依赖** | 任务 A 改接口、B 依赖之 → plan 阶段标 `blast_radius` 交集,串行化或加契约测试 |
+| **合并顺序** | 按 `blast_radius` 串行化合并;高影响面优先过墙,低影响面批量 |
+| **集成一致性** | 合并后跑一次集成门禁,防"各自绿、合起来红" |
+
+大厂对标:Google 大规模 presubmit/TAP、Meta 的 stacked diffs 与合并队列——本质都是**规模化的合并经济学**。
+
+---
+
+## 6. 基质层 · 场景矩阵(golden paths)
+
+真实研发是场景驱动。kit 提供"场景→裁剪路径"矩阵,项目包填 skill:
+
+| 场景 | 裁剪路径 | skill / 状态 |
+| ---- | ---- | ---- |
+| 改文案(L0) | 3 编码 → 4 门禁 | 直通 |
+| 设计稿转 UI | 结构+截图 → 编码 → 真机对稿门禁 | [`noah-design-to-ui`](../.agents/noah-app/skills/noah-design-to-ui) ★ |
+| bug 修复 | 定位 → 最小补丁 → 门禁 | [`noah-bug-triage`](../.agents/noah-app/skills/noah-bug-triage) ★ |
+| 接口联调 | 契约 → 改 Repo/Model → 门禁 | [`noah-api-contract`](../.agents/noah-app/skills/noah-api-contract) ★ |
+| i18n | 登记/翻译事务 → 最小 arb | [`noah-i18n-register`](../.agents/noah-app/skills/noah-i18n-register) / [`noah-i18n-translate`](../.agents/noah-app/skills/noah-i18n-translate) ★ |
+| 热路径性能 | diff 勾 P0 → Profile 对比 | [`noah-perf-check`](../.agents/noah-app/skills/noah-perf-check) ★ |
+| 提测 | Review → 真机 → 总报告 | [`noah-qa-handoff`](../.agents/noah-app/skills/noah-qa-handoff) ★ |
+| 纯重构 / Flutter 升级 / Spike | 见 §16 待补 | ○ |
+| 新页/新流程(无专科) | 完整 1→7 | [`noah-feature-pipeline`](../.agents/noah-app/skills/noah-feature-pipeline) ★ |
+
+专科优先:命中关键词整包移交那条路径。矩阵进 kit,领域 skill 进 project-pack。大厂叫 golden paths(Spotify)。
+
+---
+
+## 7. 基质层 · Spec 前置 + 追溯单一真源
+
+门禁能判形式("有没有魔法色"),判不了语义("手续费算对没")。语义正确性现在唯一检查点是末端人工验收(1000 档),前置为 plan 阶段可测契约:
 
 ```text
 req_id ─► spec.md(acceptance_criteria) ─► plan.yaml(卡引用 criteria)
-       ─► test-cases.yaml(每条 trace criteria)─► git diff(卡号)─► gate(结果)
+       ─► test-cases.yaml(每条 trace)─► git diff(卡号)─► gate(结果)
 ```
 
-- **spec 为唯一 canonical**:用例由验收标准生成,代码向验收标准对齐;三者不各说各话。
-- **追溯强制门禁**:任务缺 `spec↔test↔diff` 链 → 拦。防"多真源漂移"(宪法/spec/用例/代码两两打架)。
-- 大厂对标:AWS **Kiro**、GitHub **Spec Kit**。
+- **spec 为唯一 canonical**;用例由验收标准生成,代码向其对齐。
+- **追溯强制门禁**:缺 `spec↔test↔diff` 链则拦,防多真源漂移。
+- 对标:AWS Kiro、GitHub Spec Kit。
 
 ---
 
-## 6. 测试分层 + 用例生命周期(Flutter 金字塔)
-
-用例是**串起需求→测试→回归的追溯载体**,且**按 Flutter 金字塔分层**(各层能证明的不同):
+## 8. 基质层 · 测试分层 + 用例生命周期
 
 | 层 | 工具 | 能证明 / 局限 |
 | ---- | ---- | ---- |
 | Dart 单元 | `flutter test` | 金额/舍入/状态机边界 |
-| Widget | `flutter test` | 组件行为/交互 |
-| **Golden(UI 快照)** | `flutter test` + golden | 结构预检;**证不了**真机字体兜底/SafeArea/滚动物理——**对稿必须真机**(宪法已定) |
-| 集成/E2E | `integration_test` + 真机 | 端到端流程 |
+| Widget | `flutter test` | 组件行为 |
+| Golden | golden test | 结构预检;**证不了**真机字体/SafeArea/滚动——对稿必须真机(宪法已定) |
+| 集成/E2E | `integration_test` + 真机 | 端到端 |
 
-**生命周期**(贯穿三阶段):
-
-```text
-阶段2 规划  验收标准 ──生成──► test-cases.yaml(草案,先失败;trace criteria)
-阶段3 编码  code-to-green
-阶段7 测试  ① 跑草案用例  ② 真机/联调暴露缺口 → 补充新用例
-阶段9 回归  补充用例 ──回填──► 永久回归集 + 高频缺口喂飞轮左侧
-```
-
-**用例质量门禁**(○ 待建):AI 用例最大风险是"镜像代码而非验证规格"→ 用**变异测试 / 覆盖增量**把关,不只判"过了"。
+生命周期:阶段2 由验收标准生成草案(先失败)→ 阶段3 code-to-green → 阶段7 真机暴露缺口→补充 → 阶段9 回填永久回归集。**用例质量门禁**(○):变异测试/覆盖增量,防 AI 用例同义反复。
 
 ---
 
-## 7. 飞轮 · 五能力自升级模型 ★ 本版重构
+## 9. 基质层 · 门禁:分层可验证(A/B/C → 三层下沉)
 
-现状 evolve-gates 只做一件事:把 C 反复抓的错**晋升**成 A 正则(人确认)。"自升级"要求飞轮不止晋升,还会退役、调阈值、发现新场景、度量自身:
+```text
+Tier 1 确定性   regex/AST ratchet：只扫 diff 新增行，命中即红（不可绕的地板）
+Tier 2 可执行   测试 / 属性测试 / 沙箱执行验证：Agent 改动在隔离环境真跑起来
+Tier 3 语义     LLM-judge（带工具/沙箱）+ 两轮 review：写不成规则的项，判定须可复现(eval)
+```
+
+- **下沉原则**:能 Tier1 判就不留给 Tier3;语义判定接支柱二 eval,防"AI 审 AI"不可复现。
+- 现有:Tier1=`constitution_scan`(ratchet)★、Tier2=`flutter analyze`+单测 ◐、Tier3=两轮 review ◐。
+- 本机 hook:**pre-commit**(最早拦)+ **pre-push**(扫推送范围);CI 为服务端墙。
+- 注:实时提示(custom_lint)已评估暂缓(建议性、无 ratchet、会淹存量);门禁仍是强制层。
+
+---
+
+## 10. 基质层 · 飞轮五能力自升级
 
 | 能力 | 做什么 | 现状 |
 | ---- | ---- | ---- |
-| ① **晋升 promote** | 高频且可正则的错 → 写进 `constitution.rules.json`(人确认) | ★ 有 |
-| ② **退役 demote** | 死规则(从不触发)/ 高误报规则 → 自动标记清理,防规则腐坏 | ○ |
-| ③ **阈值自调** | "犯几次才晋升"按数据自动调,而非写死 | ○ |
-| ④ **场景发现** | 反复出现的**新型任务** → 提议新 skill / golden path(不只正则) | ○ |
-| ⑤ **自度量** | 晋升的规则**真的降低复发了吗** → 飞轮度量自身有效性(eval-of-evals) | ○ |
+| ① 晋升 promote | 高频可正则的错 → 写进规则(人确认) | ★ |
+| ② 退役 demote | 死规则/高误报规则自动标记清理(**优雅拆脚手架的执行器**) | ○ |
+| ③ 阈值自调 | "犯几次才晋升"按数据自动调 | ○ |
+| ④ 场景发现 | 反复新型任务 → 提议新 skill / golden path | ○ |
+| ⑤ 自度量 | 晋升的规则真降低复发了吗(eval-of-evals) | ○ |
 
-**双向**:高频错既喂右(门禁),也喂左(plan 清单 / spec 模板 / coding 提示)——拦得住 + 不发生。
-**内环信号源**(v0.2):门禁失败、review 反复抓的问题、测试失败。**不含**crash/ANR(§14 扩展)。
-**红线**:写入规则**必须人确认**,模型无权自改宪法;不自动放宽资金/2FA 规则。
+双向:既喂右(门禁)也喂左(plan/spec/coding)。内环信号:门禁失败、review 反复项、测试失败。红线:写规则**必须人确认**,模型无权自改宪法。
 
 ---
 
-## 8. 门禁 A / B / C(确定性优先)
+## 11. 抗腐化两原则(本版新增)
+
+- **骑标准**:生态收敛快(AGENTS.md 已成跨工具事实标准、MCP 成工具 USB-C、skills)。bespoke 面越大越易被淘汰。设计目标 = 最小自造 + 最大复用标准。你在 AGENTS.md/软链上已做对,上升为原则。
+- **优雅拆脚手架**:模型每半年强一截,今天的脚手架明天可能是噪音。门禁/流程要能收缩——飞轮 demote(§10-②)是执行器,过程度量(§3)是体检依据。设计写死:**随模型能力提升,主动拆脚手架**,否则方案自己活成技术债。
+
+---
+
+## 12. 可迁移架构
 
 ```text
-A  脚本    constitution_scan:只扫本次 diff 的「+」行,正则命中即失败(ratchet:存量不清算)
-B  编排    quality_gate = A + 项目 analyze(flutter analyze)
-C  LLM     复用、语义、无法写成正则的项(两轮 review)
-```
-
-- 只扫**新增行**(ratchet);规则在 `constitution.rules.json`,可加 `path_globs` 减误伤;每条规则须有 `benchmarks/cases` 种子 diff。
-- 本机 hook:**pre-commit**(commit 前扫暂存区,最早拦)+ **pre-push**(扫推送提交范围);CI 为同逻辑服务端版。
-- 注:实时提示(custom_lint 把规则搬进编辑器波浪线)**已评估暂缓**——建议性层,可被忽略/关插件,且无 ratchet 会淹没存量;门禁仍是不可绕的强制层。
-
----
-
-## 9. 过程度量层(○ 待建)
-
-| 指标 | 用途 |
-| ---- | ---- |
-| 门禁捕获率 / 误报率 | 判断规则是否值钱;误报高的进飞轮退役 |
-| 人工推翻率 | 审查是否橡皮图章 or 瓶颈,调深度 |
-| 阶段前置时长 | 内环效率(DORA 可测部分) |
-| 规则触发分布 | 死规则识别(喂飞轮 demote) |
-
-复用 `evolution/journal`(不入库)采集;是飞轮"自度量"的数据底座。
-
----
-
-## 10. 可迁移架构
-
-```text
-kit/          通用骨架(跨团队/项目复用,无业务)
-  ├─ stages/          内环阶段定义 + 模板
-  ├─ scenarios/       场景 golden-paths 矩阵(形状)
-  ├─ schemas/         spec / scout / plan / test-cases / metrics
-  ├─ gates/           constitution_scan / quality_gate / eval harness
-  ├─ agents/          scout / planner / reviewer 契约(只读,禁写码)
-  ├─ skills/          各场景 SOP 骨架
+kit/          通用骨架(跨团队复用)
+  ├─ pillars/         上下文接口 / eval harness / 注意力(信任档)schema
+  ├─ orchestration/   舰队编排 + 并发协调 + 阶段契约定义
+  ├─ substrate/       场景矩阵 / gate 引擎 / spec·plan·test schema / 飞轮
+  ├─ agents/          scout / planner / reviewer 契约(只读)
   ├─ benchmarks/      规则 + agent 阶段假样本回归
   └─ scripts/         发现包 / 软链 / CI 模板 / 一致性检查
 
-project-pack/  本项目业务(rules / spec 领域字段 / 设备 / 领域 skill / constitution.rules.json)
-tool-shims/    .cursor .claude .codex 软链(clone 即用)
+project-pack/  业务(rules / spec 领域字段 / 设备 / 领域 skill / constitution.rules.json / 决策记忆)
+tool-shims/    .cursor .claude .codex 软链(骑 AGENTS.md 标准)
 ```
 
-**能力注册表方向**:每个横切件(spec/eval/gate/trace/场景矩阵/飞轮)做成可插拔模块,靠 manifest(`project.meta.yaml` 扩展)声明启用哪几块。迁移时"勾选启用阶段/场景",而非整包拷贝。新团队给**最小可采用(MVA)坡道**:先接门禁 + 1~2 场景,再长。
+**能力注册表**:每个支柱/编排/基质件做成可插拔模块,manifest(`project.meta.yaml` 扩展)勾选启用。新团队给 **MVA 坡道**:先接门禁 + 1~2 场景,再长。
 
 ---
 
-## 11. 对标大厂(Flutter 内环适用)
+## 13. 对标大厂 / 前沿
 
-| 本蓝图能力 | 大厂对应 |
+| 本蓝图 | 对应 |
 | ---- | ---- |
-| 场景 golden paths | Spotify paved roads |
-| spec 前置 + 追溯单一真源 | AWS Kiro、GitHub Spec Kit |
-| test-first + 用例质量 | TDD-for-agents、变异测试 |
-| 每阶段 eval | Anthropic/OpenAI agent 阶段级 eval |
-| 飞轮 promote+demote+自度量 | lint 规则治理、eval-of-evals |
-| 过程度量 | DORA 内环可测部分 |
-| grounding 检索 | Sourcegraph Cody、Copilot Workspace |
+| 人监督 Agent 舰队 | Devin / Copilot agent / OpenAI Codex / Google Jules |
+| 上下文支柱 + MCP | Sourcegraph Cody、Copilot Workspace、MCP 标准 |
+| 阶段=验证契约 | spec-driven(Kiro / Spec Kit) |
+| 并发协调 / 合并经济学 | Google TAP·presubmit、Meta stacked diffs·合并队列 |
+| 注意力经济学 | 大规模 code review 抽样 + 信任分层 |
+| 分层可验证 | 变异测试 + LLM-judge + 沙箱执行 |
+| 骑标准 | AGENTS.md 事实标准、MCP、skills |
 
 ---
 
-## 12. 迁移路线(增量,不推翻现有)
+## 14. 迁移路线(增量,不推翻)
 
-现有右端门禁**全保留**。按投入产出排序:
+现有右端门禁全保留。按投入产出:
 
-1. **第 1 刀(最省力·最高杠杆)**:`plan.yaml`/PlanSpec 加 `acceptance_criteria` + `blast_radius`,Plan 必填。纯 schema + 提示词。
-2. **第 2 刀**:**场景矩阵**——把已有专科 skill 收编成 `kit/scenarios` 矩阵 + 补齐纯重构/升级/Spike 三条。
-3. **第 3 刀**:**spec 前置 + 追溯强制门禁**;`test-cases.yaml` 草案生成;缺 spec↔test↔diff 链则拦。
-4. **第 4 刀**:**飞轮五能力**——加 demote / 阈值自调 / 场景发现 / 自度量;**过程度量层**(复用 journal)。
-5. **第 5 刀**:测试分层 + 用例质量门禁(变异/覆盖);design-to-UI 显式化;grounding 索引;perf 门禁收编(启动/jank/内存)。
+1. **第 1 刀**:PlanSpec 加 `acceptance_criteria` + `blast_radius`(纯 schema)。
+2. **第 2 刀**:场景矩阵——收编已有 skill + 补纯重构/升级/Spike。
+3. **第 3 刀**:spec 前置 + 追溯强制门禁 + 用例草案生成。
+4. **第 4 刀**:飞轮五能力(demote/阈值/发现/自度量)+ **过程度量层(信任评分底座)**。
+5. **第 5 刀**:上下文索引(MCP)+ 注意力经济学(信任档/抽样)+ 分层可验证 Tier2(沙箱执行)。
+6. **第 6 刀(前瞻)**:并发协调(worktree 隔离 + 合并串行化 + 语义去重),当并行 Agent 成常态时启用。
 
-前四刀不碰业务代码、不加运行时依赖,天然可迁移。
+前四刀不碰业务代码、不加运行时依赖;五、六刀随 Agent 舰队成熟再上。
 
 ---
 
-## 13. Definition of Done(内环)
+## 15. Definition of Done(内环)
 
-| 阶段/场景 | 完成判据 |
+见 §5.1 阶段契约表——每阶段"契约为真 + 验证者放行"即 Done;场景任务额外要求"走了裁剪路径,未硬套完整流水线"。合并额外要求"集成门禁绿(§5.2)"。
+
+---
+
+## 16. 待补清单(内环内,优先级)
+
+| 优先 | 待补 |
 | ---- | ---- |
-| 0 底座 | 宪法一致性绿 |
-| 1 需求 | `spec.md` 有验收标准 + 风险面;资金域含 NFR;spec lint 绿 |
-| 2 规划 | plan ≤5 卡,每卡有 `acceptance_criteria`/`blast_radius`/`risk_tier`;用例草案逐条 trace;plan eval 绿;L2/L3 已确认 |
-| 3 编码 | 草案用例由红转绿;diff 最小;新建 dart 已 `git add` |
-| 4 自测 | A/B/C 门禁绿;分层用例过;用例质量达阈值 |
-| 5 评审 | 两轮 review 完;CODEOWNERS 到位;PR 摘要生成 |
-| 6 CI | required check 全绿 |
-| 7 提测 | 分层用例真机走过;缺口已补并回填;P0 清零;有设备/抓包证据 |
-| 场景路径 | 命中场景走了裁剪路径,未硬套完整流水线 |
+| 🔴 P0 | 场景矩阵成形(补纯重构/升级/Spike);spec 前置 + 追溯强制门禁 |
+| 🔴 P0 | 飞轮五能力(尤其 demote/自度量);过程度量 + Agent 信任评分 |
+| 🟠 P1 | 上下文索引(MCP)、注意力经济学落地、分层可验证 Tier2 |
+| 🟠 P1 | 测试分层 + 用例质量门禁;design-to-UI 显式阶段 |
+| 🟡 P2 | 并发协调(并行 Agent 成常态时) |
 
 ---
 
-## 14. 扩展:待接入(本版暂搁,占位)
+## 17. 扩展:待接入(暂搁,占位)
 
-以下不在 v0.2 研发内环范围,后续按需增量接入,**不影响内环骨架**:
+不在 v0.3 内环范围,后续按能力模块增量接入,不影响内环骨架:
 
 | 扩展 | 要点 |
 | ---- | ---- |
-| **Kotlin / 原生** | 宪法加 Kotlin 章;门禁多语言(ktlint/detekt);plan/review 纳入 native;platform-channel 契约 |
-| **灰度发布 / 事故回滚** | 移动**不可回滚**→ Remote Config kill-switch + Play 分阶段放量 + 加急审核 |
-| **包体积** | APK/AAB 体积回归门禁 |
-| **ANR / crash-free** | Crashlytics 崩溃率、ANR 率发布门禁;喂飞轮 |
-| **商店合规** | 权限 diff、隐私/数据安全表、minSDK/targetSDK |
-| **混淆映射留存** | R8/ProGuard mapping、dSYM 每版留存(崩溃符号化) |
-| **DORA/SLO** | 部署频率/MTTR/crash-free SLO/错误预算 |
-
-接入原则:每项作为独立能力模块(§10 注册表),勾选启用,复用同一套阶段/门禁/飞轮机制。
+| Kotlin / 原生 | 宪法加 Kotlin 章;门禁多语言(ktlint/detekt);platform-channel 契约 |
+| 灰度 / 事故回滚 | 移动**不可回滚** → Remote Config kill-switch + 分阶段放量 + 加急审核 |
+| 包体积 / ANR / crash-free | 体积回归门禁;Crashlytics 崩溃率/ANR 发布门禁(喂飞轮) |
+| 商店合规 / 混淆映射 | 权限·隐私表;R8/dSYM 每版留存 |
+| DORA / SLO | 部署频率/MTTR/crash-free SLO/错误预算 |
 
 ---
 
-## 15. 术语
+## 18. 术语
 
 | 词 | 含义 |
 | ---- | ---- |
-| 左移 / 右移 | 质量活动前移(预防)/ 后置(拦截) |
-| 场景矩阵 / golden path | 真实场景 → 裁剪过的研发路径 |
-| spec / 验收标准 | 需求的可测契约,语义真源 |
-| 追溯主线 | `req_id` 串 spec→plan→test→diff→gate |
-| 飞轮五能力 | 晋升 / 退役 / 阈值自调 / 场景发现 / 自度量 |
-| 变异测试 | 注入故障看用例能否发现,检验用例质量 |
+| 三层结构 | 支柱(上下文/eval/注意力)/ 编排(舰队+协调)/ 基质(场景/spec/门禁/飞轮) |
+| 阶段=验证契约 | handoff 时必须为真的断言 + 验证者 |
+| 注意力经济学 | 审查深度 = f(风险档 × 信任档) |
+| 信任档 T0–T3 | Agent/路径历史可信度,由过程度量算出 |
+| 分层可验证 | 确定性 → 可执行 → 语义,尽量下沉 |
+| 并发协调 | 多 Agent 并行的合并/冲突/去重/一致性 |
+| 优雅拆脚手架 | 随模型变强主动退役规则/精简流程 |
 | ratchet | 只扫新增行,存量不清算 |
-| MVA | 最小可采用:新团队先接门禁+少数场景再长 |
-| 风险档 L0–L3 | 决定人确认 + 跑多重流水线深度 |
 
 ---
 
-## 16. 与现有文件的映射
+## 19. 与现有文件映射 + 归档惯例
 
-| 本蓝图元素 | 现有 / 待建 |
+| 元素 | 现有 / 待建 |
 | ---- | ---- |
-| 宪法 | [`AGENTS.md`](../AGENTS.md) ★ |
-| 日常地图 | [`doc/ai-engineering-quickstart.md`](ai-engineering-quickstart.md) ★ |
-| A/B/C 门禁 | `scripts/ai-gates/constitution_scan.py`、`quality_gate.sh` ★ |
-| 规则数据 | [`.agents/noah-app/constitution.rules.json`](../.agents/noah-app/constitution.rules.json) ★ |
-| 飞轮脚手架 | `scripts/ai-gates/evolve_propose.py` ◐(仅晋升) |
+| 宪法 / 日常地图 | [`AGENTS.md`](../AGENTS.md) ★ / [`quickstart`](ai-engineering-quickstart.md) ★ |
+| 门禁 A/B/C(Tier1/2/3) | `constitution_scan.py`、`quality_gate.sh` ★◐ |
+| 规则数据 | [`constitution.rules.json`](../.agents/noah-app/constitution.rules.json) ★ |
+| 飞轮脚手架 | `evolve_propose.py` ◐(仅晋升) |
 | 场景 skill | design-to-ui / bug-triage / api-contract / i18n / perf-check / qa-handoff / feature-pipeline ★ |
 | CI 墙 | [`.gitlab-ci.yml`](../.gitlab-ci.yml)、[`pr-gate.yml`](../.github/workflows/pr-gate.yml) ★ |
-| spec 引擎 / 追溯 / 场景矩阵 / 度量 / 索引 / 飞轮五能力 | 待建 ○(见 §3、§5、§7、§9、§12) |
+| 三支柱 / 编排 / 并发协调 / 追溯 / 分层可验证 Tier2 | 待建 ○ |
 
-维护原则:人看本蓝图评审方向;定案后按 §12 五刀增量落地;每落一刀更新 §4 现状标记与 §16 映射。
+**归档惯例(每版照做)**:蓝图每出一版 → ① 改 noah `doc/` 真源 → ② 同步 `.agents/kit/docs/` → ③ 推标准 kit 仓 `docs/`。三处版本一致,kit 仓 git 历史即版本对照线。
+
+维护原则:人看本蓝图评审方向;定案后按 §14 增量落地;每落一刀更新现状标记与本表。

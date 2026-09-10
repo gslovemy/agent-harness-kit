@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://noah-app/kit/substrate/schemas/plan.schema.json",
+  "title": "Plan",
+  "description": "Planner 输出的实施计划。顶层 req_id 串起追溯主线；cards ≤ 5，每卡必带 acceptance_criteria / blast_radius / risk_tier。与 spec.schema.json、test-cases.schema.json 共用同一条追溯链。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["req_id", "cards"],
+  "properties": {
+    "req_id": {
+      "type": "string",
+      "description": "追溯主线根 id，如 R-123；必须与配套 spec.json / test-cases.json 一致。",
+      "minLength": 1
+    },
+    "cards": {
+      "type": "array",
+      "description": "任务卡列表；上限 5 张，超出说明规划粒度过粗，应拆需求。",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": { "$ref": "#/definitions/card" }
+    }
+  },
+  "definitions": {
+    "card": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "title", "acceptance_criteria", "blast_radius", "risk_tier"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "卡号，如 T-1；diff commit 引用此号。",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "description": "本卡覆盖的 spec 验收标准 id（如 AC-1）；非空，且给定 spec 时须都存在于 spec.acceptance_criteria。",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "blast_radius": {
+          "type": "array",
+          "description": "影响面路径（如 lib/features/x）；非空，供并发协调按交集串行化合并。",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "risk_tier": {
+          "type": "string",
+          "description": "风险档；L2/L3 需人确认（注意力经济学）。",
+          "enum": ["L0", "L1", "L2", "L3"]
+        }
+      }
+    }
+  }
+}

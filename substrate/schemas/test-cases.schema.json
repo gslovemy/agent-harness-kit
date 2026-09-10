@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://noah-app/kit/substrate/schemas/test-cases.schema.json",
+  "title": "TestCases",
+  "description": "用例草案：阶段2 由 spec 验收标准生成（先失败），阶段3 code-to-green。每条 trace 指向 spec 的某个验收标准，形成 spec→test 追溯链。",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["req_id", "cases"],
+  "properties": {
+    "req_id": {
+      "type": "string",
+      "description": "追溯主线根 id，如 R-123；须与配套 spec.json / plan.json 一致。",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "description": "用例草案列表；可为空表示尚未生成。",
+      "items": { "$ref": "#/definitions/case" }
+    }
+  },
+  "definitions": {
+    "case": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "trace", "given", "expect", "status"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "用例号，如 TC-1。",
+          "minLength": 1
+        },
+        "trace": {
+          "type": "string",
+          "description": "追溯指针，形如 R-123#AC-1（req_id#验收标准 id）；# 后半段须指向 spec 存在的验收标准。",
+          "minLength": 1
+        },
+        "given": {
+          "type": "string",
+          "description": "前置条件 / 输入。",
+          "minLength": 1
+        },
+        "expect": {
+          "type": "string",
+          "description": "期望结果 / 断言。",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "description": "用例生命周期：draft 草拟、failing 已写待转绿、passing 已过。",
+          "enum": ["draft", "failing", "passing"]
+        }
+      }
+    }
+  }
+}
