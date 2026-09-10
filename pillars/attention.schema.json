@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://noah-app/kit/pillars/attention.schema.json",
+  "title": "AttentionDecision",
+  "description": "支柱三·注意力经济学 门禁的决策输入/输出契约（scripts/ai-gates/attention_gate.py）。审查深度 = f(风险档 L0-L3, 信任档 T0-T3)：把稀缺人审当预算，按 风险 × 信任 投放。信任档由支柱二 metrics 的 trust[].score 分箱得来。红线（资金/2FA 或 L3）强制深审，无视信任。",
+  "type": "object",
+  "definitions": {
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["risk_tier"],
+      "description": "决策输入。信任来源二选一：直接给 trust_score，或给 metrics 产物 + track_id 由门禁取分。",
+      "properties": {
+        "risk_tier": {
+          "type": "string",
+          "enum": ["L0", "L1", "L2", "L3"],
+          "description": "风险档；L2/L3 为高风险，L3 为红线（强制深审）。"
+        },
+        "trust_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "信任评分 ∈ [0,1]，来自支柱二 metrics.py 的 trust[].score。与 track_id 二选一。"
+        },
+        "track_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "轨道/规则 id；从 metrics 产物 trust[] 里按 track 取 score。找不到→冷启动按 T0(0.0) 保守处理。与 trust_score 二选一。"
+        },
+        "domain": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "改动涉及的域；含 finance / 2fa（资金 / 2FA）时命中红线，强制深审。"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["decision", "reason"],
+      "description": "决策输出。sample_rate 仅在 auto_pass（漂移抽检基线，非阻塞）与 sample（阻塞抽检子集）时出现。",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": ["auto_pass", "sample", "light_review", "deep_review"],
+          "description": "四象限决策：auto_pass 自动放行 / sample 抽样验证 / light_review 门禁+轻审或人审边界 / deep_review 深审+强制人确认。"
+        },
+        "sample_rate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "抽检比例。auto_pass 为背景漂移抽检基线（防信任漂移，非阻塞）；sample 为阻塞抽检子集比例（按信任档取值）。其余决策不含此字段。"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "一句话可解释理由：命中矩阵象限或红线。"
+        },
+        "risk_tier": {
+          "type": "string",
+          "enum": ["L0", "L1", "L2", "L3"],
+          "description": "回显输入风险档，便于审计。"
+        },
+        "trust_tier": {
+          "type": "string",
+          "enum": ["T0", "T1", "T2", "T3"],
+          "description": "由 trust_score 分箱：<0.5→T0，[0.5,0.7)→T1，[0.7,0.9)→T2，>=0.9→T3。"
+        },
+        "trust_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "解析到的信任评分。"
+        },
+        "red_line": {
+          "type": "boolean",
+          "description": "是否命中红线（true 时 decision 恒为 deep_review，且不因高信任降级）。"
+        },
+        "red_line_cause": {
+          "type": ["string", "null"],
+          "enum": ["risk_L3", "domain", null],
+          "description": "红线成因：risk_L3（L3 高风险）或 domain（命中资金/2FA 域）；未命中为 null。"
+        },
+        "domains_hit": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "输入域与红线域的交集（finance / 2fa）。"
+        },
+        "source": {
+          "type": "string",
+          "description": "信任评分来源说明（--trust 直给 或 metrics track 取分 / 冷启动兜底），便于复现。"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/definitions/input" },
+    { "$ref": "#/definitions/output" }
+  ]
+}
