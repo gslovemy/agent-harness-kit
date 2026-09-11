@@ -124,10 +124,52 @@ python3 scripts/ai-gates/context_index.py --slice \
 
 `noah-scout` 子代理应消费此切片,组小而准的上下文,而不是每次从零全量扫。
 
+> 命中排序算法(倒排索引 / 打分 score + top-K / 时间衰减 / 向量兜底,及现状 vs 待实现)见
+> [`../pillars/context/retrieval-algorithm.md`](../pillars/context/retrieval-algorithm.md)。
+> 现 `--slice` 是二值命中(命中即全返回),打分/top-K 为待实现规格。
+
+## 改代码后要不要「同步」数据？——分清派生 vs 人工事实
+
+派生数据(manifest/index)是**编译产物**,改代码后靠钩子**重算**而非手工同步;真正要人维护
+的只有三样人工事实(commit 卡号、ADR、新文件卡号归属)。术语 `req_id`/任务卡 `T*` 的含义、
+两类数据对照表、生成时间线,见 [`derived-vs-authored.md`](derived-vs-authored.md)。
+
+## 归档水位线:热区只留摘要，明细卷入冷档
+
+需求做多了,`.cursor/pipeline/<slug>/` 的 spec/plan/test/scout/manifest 明细会在热区
+**无限堆积**——AI 每次组上下文都被历史噪音淹没、token 爆。大厂通法不是删,是**冷热分层**
+(event sourcing 的 snapshot、git 的 squash 同理):明细归冷档,热区只留可检索**摘要 + 指针**。
+
+**水位线规则**:一个 feature **一旦归入某 release**,其 pipeline 明细即过线,由
+`pipeline_archive.py` 卷走:
+
+| 区 | 位置 | 内容 | 谁读 |
+| ---- | ---- | ---- | ---- |
+| 热区 hot | `.cursor/pipeline/_summaries/<slug>.json` | 摘要:req_id/title/cards(id,risk_tier,decision_ref)/modules/acceptance_ids/archived_to | AI 默认只读这个,恒定小 |
+| 冷档 cold | `releases/pipelines/v<版本>/<slug>/` | 全部明细(spec/plan/test/scout/manifest) | 命中后按 `archived_to` 回捞 |
+
+```bash
+python3 scripts/ai-gates/pipeline_archive.py \
+  --pipeline .cursor/pipeline/20260910-profile-vip-theme --version 1.1.0 --dry-run  # 先看
+python3 scripts/ai-gates/pipeline_archive.py \
+  --pipeline .cursor/pipeline/20260910-profile-vip-theme --version 1.1.0            # 再搬
+```
+
+- **只 move 不删**(`shutil.move`=mv,遵备份铁律);`--dry-run` 先看后搬;明细一字节不丢。
+- 摘要里的 `modules`/`decision_refs` 是**检索键**:AI 用 `context_index --slice` 命中后,
+  才按 `archived_to` 回捞冷档明细,而非全量灌历史。这样「1000 个需求」在热区也只是
+  **最近在途明细 + 全部摘要索引**,上下文恒定可控。
+- 时机:钉在 release 打 tag / `release_manifest.py` 生成后,对本版 `reqs` 覆盖的 pipeline
+  逐个归档;别靠人记得。
+
 ## 落地状态
 
 - ✅ `release_manifest.py`(含每 commit `modules` 捕获)+ 自测。
 - ✅ ADR 约定 + 模板 + plan schema `decision_ref` 放行。
 - ✅ `trace_gate` 决策级校验(opt-in,`--require-decision-tier` / `--decisions-dir`)+ 自测。
 - ✅ `context_index --slice` 按模块/req 召回符号+版本记忆+ADR + 自测。
-- ⏳ 后续:CI 对 L3 默认开 `--require-decision-tier L3`;scout skill 接线消费 `--slice`。
+- ✅ 归档水位线 `pipeline_archive.py`:已完结 feature 明细热区→冷档,热区留摘要指针。
+- ✅ 日志分职 `constitution_changelog.py`:规范演进史从 git diff 投影,不混入 pipeline
+  (约定见 [`log-separation.md`](log-separation.md))。
+- ⏳ 后续:CI 对 L3 默认开 `--require-decision-tier L3`;scout skill 接线消费 `--slice`;
+  release 后自动触发 `pipeline_archive` 对本版 reqs 逐个归档。
