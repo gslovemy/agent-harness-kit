@@ -60,6 +60,8 @@ flowchart TB
 
 见 [review-layers.md](review-layers.md)。原则：**LLM 不替代可静态规则**。
 
+零件对照（每个目录的作用与设计原因）：[kit-parts.md](kit-parts.md)。
+
 ## 迁移清单
 
 整包迁移：`AGENTS.md` + `.agents/<id>/` + `scripts/ai-gates/` + `scripts/ai-config/` + `.github/workflows/pr-gate.yml`（若有）。

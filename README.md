@@ -28,7 +28,7 @@ Cursor / Claude Code / Codex 均读 **根 `AGENTS.md` + 项目包**；kit 供对
 
 | 路径 | 内容 |
 |------|------|
-| `docs/` | 方法论：Review 三层、risk_tier、有界进化、架构说明 |
+| `docs/` | 方法论：零件说明书 kit-parts、Review 三层、risk_tier、进化、架构 |
 | `schemas/` | ScoutBrief / PlanSpec YAML 契约 |
 | `skills/` | 通用 skill 骨架（`feature-pipeline` / `bug-triage` / `qa-handoff` / `evolve-gates`） |
 | `agents/` | 通用 subagent（scout / planner） |
