@@ -5,7 +5,7 @@
   "description": "支柱二·评估与可观测 的过程度量 + Agent 信任评分产物（scripts/ai-gates/metrics.py 输出）。读取 project-pack 的 evolution/journal 归档 + last-scan.json（只读，绝不修改），按 rule.id 聚合命中分布，并给每条规则轨道一个可解释的信任评分雏形，喂支柱三·注意力经济学（风险档 × 信任档）。数据缺失时输出空结构、退出 0。",
   "type": "object",
   "additionalProperties": false,
-  "required": ["generated_at", "source", "rules", "totals", "trust"],
+  "required": ["generated_at", "source", "rules", "totals", "trust", "escape", "recurrence"],
   "properties": {
     "generated_at": {
       "type": "string",
@@ -128,6 +128,110 @@
           "basis": {
             "type": "string",
             "description": "评分口径的一句话说明（公式 + 平滑常数 + 样本量释义），保证可解释、不玄学。"
+          }
+        }
+      }
+    },
+    "escape": {
+      "type": "object",
+      "description": "缺陷逃逸 / gate 召回。读 violation 的可选字段 found_at（gate|qa|prod，缺省 gate）与 attributed_stage（逃逸该归哪层）。存量数据无字段→全算 gate 捕获、escaped=0、recall=null（诚实的『还没埋逃逸数据』，绝不虚报 1.0）。",
+      "additionalProperties": false,
+      "required": ["captured_total", "gate_caught", "escaped_total", "gate_recall", "has_downstream_data", "by_found_at", "by_attributed_stage", "basis"],
+      "properties": {
+        "captured_total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "参与逃逸统计的 violation 总数（gate 捕获 + 逃逸）。"
+        },
+        "gate_caught": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "found_at==gate 的数量——质检层当场抓住的。"
+        },
+        "escaped_total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "found_at∉{gate} 的数量——漏到 QA/线上才被发现的逃逸缺陷。"
+        },
+        "gate_recall": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "gate 召回率 = gate_caught /(gate_caught + escaped_total) ∈ [0,1]；无逃逸样本时为 null，绝不虚报 1.0。"
+        },
+        "has_downstream_data": {
+          "type": "boolean",
+          "description": "是否已有下游(QA/线上)逃逸数据。false → recall 只能是 null，需给 violation 补 found_at/attributed_stage。"
+        },
+        "by_found_at": {
+          "type": "object",
+          "description": "按发现点(gate/qa/prod/…)的 violation 分布。",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "by_attributed_stage": {
+          "type": "object",
+          "description": "仅逃逸缺陷，按『本该哪层抓住』(scout/plan/code/gate/unknown)分布——指向该补强的上游层。",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "basis": {
+          "type": "string",
+          "description": "召回口径的一句话说明。"
+        }
+      }
+    },
+    "recurrence": {
+      "type": "array",
+      "description": "复发抑制：每条规则命中随时间的衰减画像（按 hits 降序）。用 journal 文件名 UTC 时间戳排序，早半段 vs 晚半段比。suppression_ratio>0=晚半段更少=晋升后同类错在减少(飞轮见效)。口径为观察期趋势，未锚定 git 晋升日期（未来件）。",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "hits", "first_seen", "last_seen", "span_days", "early_hits", "late_hits", "suppression_ratio", "trend", "basis"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "规则 id（rule.id）。",
+            "minLength": 1
+          },
+          "hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "带时间戳的命中总数（未带时间戳的 journal 不计入）。"
+          },
+          "first_seen": {
+            "type": "string",
+            "description": "最早命中时刻，UTC ISO-8601。"
+          },
+          "last_seen": {
+            "type": "string",
+            "description": "最晚命中时刻，UTC ISO-8601。"
+          },
+          "span_days": {
+            "type": "number",
+            "minimum": 0,
+            "description": "首末命中跨度（天）。"
+          },
+          "early_hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "时间中点之前的命中数。"
+          },
+          "late_hits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "时间中点及之后的命中数。"
+          },
+          "suppression_ratio": {
+            "type": ["number", "null"],
+            "description": "复发抑制率 = 1 - late/early。>0=衰减(抑制见效)，<0=复发加剧；样本不足时为 null。"
+          },
+          "trend": {
+            "type": "string",
+            "enum": ["falling", "flat", "rising", "insufficient"],
+            "description": "趋势判定：falling=晚<早(抑制)，rising=晚>早(加剧)，flat=持平，insufficient=时间样本不足(<2 个带时间戳命中或跨度为 0)。"
+          },
+          "basis": {
+            "type": "string",
+            "description": "趋势口径的一句话说明。"
           }
         }
       }
