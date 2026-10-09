@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/cli-output.schema.json",
+  "title": "Agent Workflow Kit CLI output",
+  "type": "object",
+  "required": ["protocol_version", "status", "code", "message", "data"],
+  "properties": {
+    "protocol_version": { "const": "1" },
+    "status": { "enum": ["passed", "failed", "blocked"] },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "message": { "type": "string" },
+    "data": { "type": "object" }
+  },
+  "additionalProperties": false
+}

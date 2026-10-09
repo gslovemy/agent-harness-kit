@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -22,6 +23,16 @@ from pathlib import Path
 
 
 SKIP_DIR_NAMES = {"kit"}
+
+
+def _output_module():
+    source = Path(__file__).resolve().parents[2] / "core/cli/output.py"
+    spec = importlib.util.spec_from_file_location("kit_cli_output_resolver", source)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载 CLI 输出模块: {source}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def repo_root_from_here() -> Path:
@@ -178,13 +189,28 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resolve .agents/<id> project pack")
     parser.add_argument("--export-shell", action="store_true")
     parser.add_argument("--root", default=None)
+    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve() if args.root else None
     try:
         info = resolve(root)
     except FileNotFoundError as exc:
+        if args.json:
+            output = _output_module()
+            output.emit(
+                output.result("failed", "KIT_PACK_NOT_FOUND", str(exc), {"errors": [str(exc)]}),
+                json_mode=True,
+            )
+            return 1
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
+    if args.json:
+        output = _output_module()
+        output.emit(
+            output.result("passed", "KIT_PACK_RESOLVED", "项目包解析成功", {"pack": info}),
+            json_mode=True,
+        )
+        return 0
     if args.export_shell:
         print(export_shell(info))
     else:

@@ -7,6 +7,7 @@
     "skill-contract": "core/schemas/skill-contract.schema.json",
     "hook-contract": "core/schemas/hook-contract.schema.json",
     "evolution-layout": "core/schemas/evolution-layout.schema.json",
+    "cli-output": "core/schemas/cli-output.schema.json",
     "layout": "kit.layout.json"
   },
   "commands": {

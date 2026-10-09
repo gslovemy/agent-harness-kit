@@ -56,3 +56,26 @@ evolution/
 ```
 
 Schema：`core/schemas/evolution-layout.schema.json`。Evolution 只能提案，不能未经人工确认直接修改宪法或项目代码。
+
+## 7. CLI 输出协议
+
+稳定 CLI 支持 `--json` 时，输出必须符合 `core/schemas/cli-output.schema.json`：
+
+```json
+{
+  "protocol_version": "1",
+  "status": "passed|failed|blocked",
+  "code": "UPPER_SNAKE_CASE",
+  "message": "人类可读说明",
+  "data": {}
+}
+```
+
+退出码仍是自动化门禁的第一判断：`0` 表示 `passed`，非 `0` 表示 `failed` 或
+`blocked`。文本输出只是兼容的人类界面，不属于机器接口。
+
+## 8. Python 模块边界
+
+项目包只依赖 `core/cli/` 中登记的 CLI 入口和其 JSON 协议，不导入 Kit 内部模块。
+`core/cli/output.py` 是唯一公共输出辅助模块；其余 Python 文件的函数、类和内部路径均视为
+实现细节，可以在保持 CLI 参数、退出码和 `--json` 字段兼容的前提下重构。

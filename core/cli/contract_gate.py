@@ -10,10 +10,17 @@ import argparse
 import importlib.util
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+
+
+OUTPUT_SOURCE = Path(__file__).resolve().with_name("output.py")
+OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output", OUTPUT_SOURCE)
+if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:
+    raise RuntimeError(f"无法加载 CLI 输出模块: {OUTPUT_SOURCE}")
+OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
+OUTPUT_SPEC.loader.exec_module(OUTPUT)
 
 
 def _load_resolver():
@@ -193,13 +200,31 @@ def validate(root: Path) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate Kit ↔ project-pack API contract")
     parser.add_argument("--root", default=".", help="repository root")
+    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args(argv)
     errors = validate(Path(args.root))
     if errors:
-        for error in errors:
-            print(f"FAIL: {error}", file=sys.stderr)
+        payload = OUTPUT.result(
+            "failed",
+            "KIT_CONTRACT_INVALID",
+            "Kit 与项目包契约校验失败",
+            {"errors": errors},
+        )
+        if args.json:
+            OUTPUT.emit(payload, json_mode=True)
+        else:
+            for error in errors:
+                print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(f"OK kit contract ← {Path(args.root).resolve()}")
+    OUTPUT.emit(
+        OUTPUT.result(
+            "passed",
+            "KIT_CONTRACT_OK",
+            "Kit 与项目包契约校验通过",
+            {"root": str(Path(args.root).resolve())},
+        ),
+        json_mode=args.json,
+    )
     return 0
 
 

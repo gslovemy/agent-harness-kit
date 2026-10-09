@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import importlib.util
 import json
 from pathlib import Path
 
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = KIT_ROOT.parents[1]
+OUTPUT_SOURCE = Path(__file__).with_name("output.py")
+OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output_context", OUTPUT_SOURCE)
+if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:
+    raise RuntimeError(f"无法加载 CLI 输出模块: {OUTPUT_SOURCE}")
+OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
+OUTPUT_SPEC.loader.exec_module(OUTPUT)
 
 
 def route_file() -> Path:
@@ -30,8 +37,16 @@ def select(changed: list[str]) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Select task-relevant Kit/project context")
     parser.add_argument("--changed", nargs="+", required=True)
+    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args()
-    print(json.dumps({"context": select(args.changed)}, ensure_ascii=False, indent=2))
+    context = select(args.changed)
+    if args.json:
+        OUTPUT.emit(
+            OUTPUT.result("passed", "KIT_CONTEXT_SELECTED", "已选择相关上下文", {"context": context}),
+            json_mode=True,
+        )
+    else:
+        print(json.dumps({"context": context}, ensure_ascii=False, indent=2))
     return 0
 
 

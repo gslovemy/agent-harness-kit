@@ -7,6 +7,14 @@ import importlib.util
 from pathlib import Path
 
 
+OUTPUT_SOURCE = Path(__file__).with_name("output.py")
+OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output_adapters", OUTPUT_SOURCE)
+if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:
+    raise RuntimeError(f"无法加载 CLI 输出模块: {OUTPUT_SOURCE}")
+OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
+OUTPUT_SPEC.loader.exec_module(OUTPUT)
+
+
 def _load_resolver(root: Path):
     candidates = (
         root / ".agents/kit/scripts/ai-config/resolve_pack.py",
@@ -108,6 +116,7 @@ def validate(root: Path, pack: Path) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="检查 AI 工具适配层是否来自项目包真源")
     parser.add_argument("--root", default=".")
+    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     try:
@@ -115,15 +124,35 @@ def main(argv: list[str] | None = None) -> int:
         info = resolver.resolve(root)
         errors = validate(root, Path(info["pack_path"]))
     except (FileNotFoundError, ValueError) as exc:
-        print(f"FAIL: {exc}")
+        if args.json:
+            OUTPUT.emit(
+                OUTPUT.result("failed", "KIT_ADAPTERS_INVALID", "无法解析项目包", {"errors": [str(exc)]}),
+                json_mode=True,
+            )
+        else:
+            print(f"FAIL: {exc}")
         return 1
     if errors:
-        print("FAIL: AI 适配层不完整或与真源不一致:")
-        for error in errors:
-            print(f"  - {error}")
-        print("请运行 ./scripts/ai-config/link_adapters.sh 重新生成")
+        if args.json:
+            OUTPUT.emit(
+                OUTPUT.result(
+                    "failed",
+                    "KIT_ADAPTERS_INVALID",
+                    "AI 适配层不完整或与真源不一致",
+                    {"errors": errors, "repair": "./scripts/ai-config/link_adapters.sh"},
+                ),
+                json_mode=True,
+            )
+        else:
+            print("FAIL: AI 适配层不完整或与真源不一致:")
+            for error in errors:
+                print(f"  - {error}")
+            print("请运行 ./scripts/ai-config/link_adapters.sh 重新生成")
         return 1
-    print(f"OK adapters ← {info['pack_rel']}")
+    OUTPUT.emit(
+        OUTPUT.result("passed", "KIT_ADAPTERS_OK", "AI 适配层与真源一致", {"pack": info["pack_rel"]}),
+        json_mode=args.json,
+    )
     return 0
 
 

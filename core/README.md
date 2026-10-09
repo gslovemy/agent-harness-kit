@@ -12,4 +12,8 @@ Core 是 Kit 的稳定面。项目包、扩展和工具适配器都可以依赖�
 `python3 .agents/kit/core/cli/contract_gate.py --root .` 校验；该命令只使用标准库，适合
 clone 后和 CI 的最早阶段执行。
 
+核心 CLI 的公共模块边界是 `core/cli/` 中登记的命令参数、退出码和 `--json` 输出；统一输出
+辅助模块为 `core/cli/output.py`，协议 schema 为 `core/schemas/cli-output.schema.json`。
+CLI 内部 Python 函数和目录可以重构，不应被项目包直接导入。
+
 `scripts/` 仍保留为兼容入口；新增集成应优先使用本目录的 CLI 和契约。

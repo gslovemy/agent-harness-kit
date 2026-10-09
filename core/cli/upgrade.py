@@ -3,9 +3,18 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
+
+
+OUTPUT_SOURCE = Path(__file__).with_name("output.py")
+OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output_upgrade", OUTPUT_SOURCE)
+if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:
+    raise RuntimeError(f"无法加载 CLI 输出模块: {OUTPUT_SOURCE}")
+OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
+OUTPUT_SPEC.loader.exec_module(OUTPUT)
 
 
 def find_meta_files(root: Path) -> list[Path]:
@@ -44,24 +53,49 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--apply", action="store_true")
     parser.add_argument("--to", default="0.4.0")
+    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     metas = find_meta_files(root)
     if not metas:
-        print("OK: no project packs found")
+        payload = OUTPUT.result("passed", "KIT_MIGRATION_OK", "没有发现项目包", {"updated": []})
+        OUTPUT.emit(payload, json_mode=args.json)
         return 0
     stale = [(meta, declared_version(meta)) for meta in metas if declared_version(meta) != args.to]
     if args.check:
         if stale:
-            for meta, version in stale:
-                print(f"MIGRATION_REQUIRED {meta}: {version or '<missing>'} -> {args.to}")
+            entries = [
+                {"path": str(meta), "from": version or None, "to": args.to}
+                for meta, version in stale
+            ]
+            if args.json:
+                OUTPUT.emit(
+                    OUTPUT.result(
+                        "failed", "KIT_MIGRATION_REQUIRED", "项目包需要迁移", {"stale": entries}
+                    ),
+                    json_mode=True,
+                )
+            else:
+                for entry in entries:
+                    print(f"MIGRATION_REQUIRED {entry['path']}: {entry['from'] or '<missing>'} -> {entry['to']}")
             return 1
-        print(f"OK: all project packs use Kit {args.to}")
+        OUTPUT.emit(
+            OUTPUT.result("passed", "KIT_MIGRATION_OK", f"所有项目包均使用 Kit {args.to}", {"updated": []}),
+            json_mode=args.json,
+        )
         return 0
+    updated: list[str] = []
     for meta, _ in stale:
-        update_version(meta, args.to)
-        print(f"UPDATED {meta} -> {args.to}")
-    print(f"OK: migrated {len(stale)} project pack(s) to Kit {args.to}")
+        if update_version(meta, args.to):
+            updated.append(str(meta))
+            if not args.json:
+                print(f"UPDATED {meta} -> {args.to}")
+    OUTPUT.emit(
+        OUTPUT.result(
+            "passed", "KIT_MIGRATION_APPLIED", f"已迁移 {len(updated)} 个项目包", {"updated": updated}
+        ),
+        json_mode=args.json,
+    )
     return 0
 
 
