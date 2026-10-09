@@ -151,6 +151,7 @@ def validate(root: Path) -> list[str]:
     quality = meta.get("quality_gate", {})
     adapters = meta.get("adapters", {})
     rule_policy = meta.get("rule_policy", {})
+    platform = meta.get("platform", {})
     if project.get("id") != pack.name:
         errors.append(f"project.meta.yaml: project.id 必须与项目包目录一致 ({pack.name})")
     kit_version = kit_meta.get("version")
@@ -184,6 +185,8 @@ def validate(root: Path) -> list[str]:
             values = [item for tier in tiers for item in policy.get(tier, [])]
             if len(values) != len(set(values)):
                 errors.append("rule-tiers: 同一规则不能同时属于多个层级")
+    for field in ("impact_map", "test_map", "ownership"):
+        _require_path(root, errors, f"platform.{field}", platform.get(field))
 
     constitution = Path(info["constitution_rules"])
     errors.extend(validate_constitution(constitution))

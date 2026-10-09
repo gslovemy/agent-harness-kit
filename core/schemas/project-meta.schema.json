@@ -47,6 +47,16 @@
         "analyze_scoped": { "type": "boolean" }
       },
       "additionalProperties": true
+    },
+    "platform": {
+      "type": "object",
+      "properties": {
+        "code_graph_glob": { "type": "string" },
+        "impact_map": { "type": "string" },
+        "test_map": { "type": "string" },
+        "ownership": { "type": "string" }
+      },
+      "additionalProperties": true
     }
   },
   "additionalProperties": true

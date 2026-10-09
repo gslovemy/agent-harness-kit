@@ -96,3 +96,24 @@ Schema：`core/schemas/evolution-layout.schema.json`。Evolution 只能提案，
 
 规则分层由项目包的 `rule_policy.file` 指向 JSON 文件：稳定规则不能被项目静默覆盖，
 可演进规则允许项目扩展，实验规则必须显式开启。契约门禁会检查三类规则不重复归类。
+
+## 10. 代码图与自动化系统
+
+项目包的 `platform` 段声明四个自动化输入：
+
+- `impact_map`：模块路径和风险等级；
+- `test_map`：模块到测试范围的映射；
+- `ownership`：CODEOWNERS 兼容的所有权规则；
+- `code_graph_glob`：代码图扫描范围。
+
+四个确定性命令分别负责：
+
+```bash
+python3 scripts/ai-gates/code_graph.py --out /tmp/code-graph.json
+python3 scripts/ai-gates/impact_check.py --graph /tmp/code-graph.json --changed <paths> --map <impact-map>
+python3 scripts/ai-gates/test_select.py --impact <impact.json> --map <test-map>
+python3 scripts/ai-gates/ownership_check.py --codeowners .github/CODEOWNERS --changed <paths>
+```
+
+代码图当前是 Dart import/export 的确定性静态近似；未解析依赖会进入 `unresolved`，不会被
+静默当成无影响。没有模块映射或命中高风险层级时，测试选择必须回退到全量测试。

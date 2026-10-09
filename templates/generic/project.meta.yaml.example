@@ -30,6 +30,12 @@ kit:
 rule_policy:
   file: .agents/<project-id>/rule-tiers.json
 
+platform:
+  code_graph_glob: "lib/**/*.dart"
+  impact_map: .agents/<project-id>/impact-map.json
+  test_map: .agents/<project-id>/test-map.json
+  ownership: .github/CODEOWNERS
+
 risk_tier:
   l3_triggers:                 # Plan L3 信号词
     - "payment"
