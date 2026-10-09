@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/rule-tiers.schema.json",
+  "title": "Agent Workflow Kit rule tiers",
+  "type": "object",
+  "required": ["version", "stable", "evolvable", "experimental"],
+  "properties": {
+    "version": { "const": 1 },
+    "stable": { "type": "array", "items": { "type": "string" } },
+    "evolvable": { "type": "array", "items": { "type": "string" } },
+    "experimental": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

@@ -16,4 +16,15 @@ clone 后和 CI 的最早阶段执行。
 辅助模块为 `core/cli/output.py`，协议 schema 为 `core/schemas/cli-output.schema.json`。
 CLI 内部 Python 函数和目录可以重构，不应被项目包直接导入。
 
+升级入口：
+
+```bash
+./scripts/ai-config/kit_doctor.sh --json
+./scripts/ai-config/kit_migrate.sh --dry-run --from 0.3.1 --to 0.4.0 --json
+./scripts/ai-gates/run_compatibility_tests.sh --json
+```
+
+迁移 `--apply` 会在 `.kit-migrations/<timestamp>/` 保存备份，可用
+`--rollback <备份目录>` 回滚；不会直接覆盖项目包规则或工具适配层。
+
 `scripts/` 仍保留为兼容入口；新增集成应优先使用本目录的 CLI 和契约。

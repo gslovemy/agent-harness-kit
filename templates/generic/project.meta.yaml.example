@@ -20,6 +20,15 @@ quality_gate:
 kit:
   version: "0.4.0"
   path: .agents/kit
+  compatibility: ">=0.4.0 <0.5.0"
+  channel: stable
+  enabled_extensions: ""
+  features:
+    experimental_sdlc_gate: false
+    experimental_metrics: false
+
+rule_policy:
+  file: .agents/<project-id>/rule-tiers.json
 
 risk_tier:
   l3_triggers:                 # Plan L3 信号词

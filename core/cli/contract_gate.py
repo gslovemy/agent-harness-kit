@@ -150,6 +150,7 @@ def validate(root: Path) -> list[str]:
     kit_meta = meta.get("kit", {})
     quality = meta.get("quality_gate", {})
     adapters = meta.get("adapters", {})
+    rule_policy = meta.get("rule_policy", {})
     if project.get("id") != pack.name:
         errors.append(f"project.meta.yaml: project.id 必须与项目包目录一致 ({pack.name})")
     kit_version = kit_meta.get("version")
@@ -167,6 +168,22 @@ def validate(root: Path) -> list[str]:
     _require_path(root, errors, "adapters.link_script", adapters.get("link_script"))
     _require_path(root, errors, "quality_gate.gate_script", quality.get("gate_script"))
     _require_path(root, errors, "quality_gate.constitution_script", quality.get("constitution_script"))
+    policy_path = rule_policy.get("file")
+    _require_path(root, errors, "rule_policy.file", policy_path)
+    if policy_path:
+        policy = _load_json(root / policy_path, "rule-tiers", errors)
+        if policy is not None:
+            if policy.get("version") != 1:
+                errors.append("rule-tiers: version 必须为 1")
+            tiers = ("stable", "evolvable", "experimental")
+            for tier in tiers:
+                if not isinstance(policy.get(tier), list) or not all(
+                    isinstance(item, str) and item.strip() for item in policy[tier]
+                ):
+                    errors.append(f"rule-tiers: {tier} 必须是字符串数组")
+            values = [item for tier in tiers for item in policy.get(tier, [])]
+            if len(values) != len(set(values)):
+                errors.append("rule-tiers: 同一规则不能同时属于多个层级")
 
     constitution = Path(info["constitution_rules"])
     errors.extend(validate_constitution(constitution))

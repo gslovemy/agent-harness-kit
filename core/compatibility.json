@@ -2,11 +2,15 @@
   "matrix_version": "1",
   "supported_project_pack_versions": ["0.3.x", "0.4.x"],
   "supported_api_versions": ["1"],
+  "release_channels": ["stable", "beta", "canary"],
   "canonical_entrypoints": [
     "core/cli/gate.sh",
     "core/cli/pack.py",
     "core/cli/context.py",
     "core/cli/upgrade.py",
+    "core/cli/doctor.py",
+    "core/cli/migrate.py",
+    "core/cli/compatibility.py",
     "templates/generic"
   ],
   "legacy_entrypoints": [

@@ -79,3 +79,20 @@ Schema：`core/schemas/evolution-layout.schema.json`。Evolution 只能提案，
 项目包只依赖 `core/cli/` 中登记的 CLI 入口和其 JSON 协议，不导入 Kit 内部模块。
 `core/cli/output.py` 是唯一公共输出辅助模块；其余 Python 文件的函数、类和内部路径均视为
 实现细节，可以在保持 CLI 参数、退出码和 `--json` 字段兼容的前提下重构。
+
+## 9. 发布与升级协议
+
+项目包的 `kit` 段必须声明：
+
+- `version`：当前 Kit 版本；
+- `compatibility`：兼容范围，例如 `>=0.4.0 <0.5.0`；
+- `channel`：`stable`、`beta` 或 `canary`；
+- `enabled_extensions`：以逗号分隔的可选扩展名；
+- `features`：实验能力开关，默认关闭。
+
+升级顺序固定为：`doctor` → `migrate --dry-run` → `migrate --apply` →
+`run_compatibility_tests.sh` → 项目 `quality_gate`。迁移会保存备份，失败时使用
+`migrate --rollback <备份目录>` 恢复。
+
+规则分层由项目包的 `rule_policy.file` 指向 JSON 文件：稳定规则不能被项目静默覆盖，
+可演进规则允许项目扩展，实验规则必须显式开启。契约门禁会检查三类规则不重复归类。

@@ -8,6 +8,7 @@
     "hook-contract": "core/schemas/hook-contract.schema.json",
     "evolution-layout": "core/schemas/evolution-layout.schema.json",
     "cli-output": "core/schemas/cli-output.schema.json",
+    "rule-tiers": "core/schemas/rule-tiers.schema.json",
     "layout": "kit.layout.json"
   },
   "commands": {
@@ -16,7 +17,10 @@
     "context": "core/cli/context.py",
     "upgrade": "core/cli/upgrade.py",
     "check-adapters": "core/cli/check_adapters.py",
-    "contract-gate": "core/cli/contract_gate.py"
+    "contract-gate": "core/cli/contract_gate.py",
+    "doctor": "core/cli/doctor.py",
+    "migrate": "core/cli/migrate.py",
+    "compatibility-tests": "core/cli/compatibility.py"
   },
   "compatibility": "core/compatibility.json",
   "stability": {
