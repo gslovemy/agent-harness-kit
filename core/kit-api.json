@@ -3,6 +3,10 @@
   "kit_version": "0.4.0",
   "schemas": {
     "project-meta": "core/schemas/project-meta.schema.json",
+    "constitution-rules": "core/schemas/constitution-rules.schema.json",
+    "skill-contract": "core/schemas/skill-contract.schema.json",
+    "hook-contract": "core/schemas/hook-contract.schema.json",
+    "evolution-layout": "core/schemas/evolution-layout.schema.json",
     "layout": "kit.layout.json"
   },
   "commands": {
@@ -10,7 +14,8 @@
     "pack": "core/cli/pack.py",
     "context": "core/cli/context.py",
     "upgrade": "core/cli/upgrade.py",
-    "check-adapters": "core/cli/check_adapters.py"
+    "check-adapters": "core/cli/check_adapters.py",
+    "contract-gate": "core/cli/contract_gate.py"
   },
   "compatibility": "core/compatibility.json",
   "stability": {

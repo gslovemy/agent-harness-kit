@@ -1,0 +1,58 @@
+# Kit / Project Pack API Contract
+
+`Kit` 提供跨项目稳定能力，项目包提供领域差异。项目包可以扩展，但不能改变下面的字段语义。
+
+## 1. `project.meta.yaml`
+
+必需顶层段：`project`、`adapters`、`quality_gate`、`kit`。
+
+| 段 | 必需字段 | 约束 |
+| --- | --- | --- |
+| `project` | `id` | 与 `.agents/<id>/` 目录名一致；小写 kebab-case |
+| `adapters` | `link_script` | 可执行的适配层重建入口；`claude_import` 指向根宪法 |
+| `quality_gate` | `gate_script`、`constitution_rules` | gate 是确定性入口；规则路径必须存在 |
+| `kit` | `version`、`path` | `version` 必须等于 `.agents/kit/VERSION` |
+
+完整字段 schema：`core/schemas/project-meta.schema.json`。
+
+## 2. `constitution.rules.json`
+
+顶层必须有 `version`、`file_glob`、`allow_marker`、`rules`。每条规则必须有稳定 `id`，并且至少有 `pattern` 或 `patterns_all`。扫描器只读取新增 diff 行，退出码 `0` 表示通过，非 `0` 表示阻断。
+
+Schema：`core/schemas/constitution-rules.schema.json`。
+
+## 3. Quality Gate CLI
+
+```bash
+scripts/ai-gates/quality_gate.sh [--skip-analyze] [--base REF] [--staged]
+```
+
+- `0`：constitution scan 和项目 analyze 均通过；
+- 非 `0`：配置错误、规则违规或 analyze 失败；
+- `--skip-analyze` 只能用于无源码改动或已由上游完成 analyze 的场景，不能伪装成完整验证。
+
+## 4. Skill 输入输出
+
+Skill 以 Markdown frontmatter 提供 `name` 和 `description`。统一调用输入包含 `task`、`project_id`、`changed_paths`，可选 `mode`；统一结果必须包含 `status`、`summary`、`tests`、`artifacts`。`status` 只能是 `passed`、`failed`、`blocked`。
+
+机器 schema：`core/schemas/skill-contract.schema.json`。
+
+## 5. Hook 参数
+
+Hook 从 stdin 接收 JSON：`tool_name` + `tool_input`；输出 JSON：`additional_context`。Hook 必须声明 fail-open 或 fail-closed 语义；提示型 Hook 默认 fail-open，安全门禁不得只依赖 Hook。
+
+机器 schema：`core/schemas/hook-contract.schema.json`。
+
+## 6. Evolution 目录
+
+```text
+evolution/
+├── manifest.json          目录契约版本
+├── last-scan.json         最近一次扫描（生成物，可不入库）
+├── journal/*.json         失败归档（生成物，可不入库）
+└── candidates/
+    ├── _template.json     提案模板
+    └── *.json              待人工确认的候选规则
+```
+
+Schema：`core/schemas/evolution-layout.schema.json`。Evolution 只能提案，不能未经人工确认直接修改宪法或项目代码。

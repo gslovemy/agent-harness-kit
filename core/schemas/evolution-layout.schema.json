@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/evolution-layout.schema.json",
+  "title": "Kit Evolution Directory",
+  "type": "object",
+  "required": ["version", "paths"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "paths": {
+      "type": "object",
+      "required": ["last_scan", "journal", "candidates"],
+      "properties": {
+        "last_scan": { "type": "string", "const": "last-scan.json" },
+        "journal": { "type": "string", "const": "journal" },
+        "candidates": { "type": "string", "const": "candidates" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": true
+}

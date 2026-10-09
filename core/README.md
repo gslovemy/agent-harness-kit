@@ -5,7 +5,11 @@ Core 是 Kit 的稳定面。项目包、扩展和工具适配器都可以依赖�
 | 目录 | 作用 |
 | --- | --- |
 | `schemas/` | `project.meta` 等项目级契约 |
-| `contracts/` | adapter 等跨工具接口约定 |
-| `cli/` | gate、pack resolver、context、upgrade、adapter check 等稳定命令入口 |
+| `contracts/` | Kit 与项目包、adapter 等跨工具接口约定 |
+| `cli/` | gate、pack resolver、context、upgrade、adapter check、contract gate 等稳定命令入口 |
+
+项目包边界见 [`contracts/kit-project-api.md`](contracts/kit-project-api.md)。每个项目包应通过
+`python3 .agents/kit/core/cli/contract_gate.py --root .` 校验；该命令只使用标准库，适合
+clone 后和 CI 的最早阶段执行。
 
 `scripts/` 仍保留为兼容入口；新增集成应优先使用本目录的 CLI 和契约。

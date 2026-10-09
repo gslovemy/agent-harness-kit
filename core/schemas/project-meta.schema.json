@@ -3,7 +3,7 @@
   "$id": "https://gslovemy.github.io/agent-workflow-kit/project-meta.schema.json",
   "title": "Agent Workflow Kit project.meta",
   "type": "object",
-  "required": ["project", "kit", "quality_gate"],
+  "required": ["project", "adapters", "kit", "quality_gate"],
   "properties": {
     "project": {
       "type": "object",
@@ -15,15 +15,29 @@
       },
       "additionalProperties": true
     },
+    "adapters": {
+      "type": "object",
+      "required": ["link_script"],
+      "properties": {
+        "link_script": { "type": "string", "minLength": 1 },
+        "claude_import": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
     "kit": {
       "type": "object",
-      "required": ["version"],
-      "properties": { "version": { "type": "string" } },
+      "required": ["version", "path"],
+      "properties": {
+        "version": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 }
+      },
       "additionalProperties": true
     },
     "quality_gate": {
       "type": "object",
+      "required": ["gate_script", "constitution_rules"],
       "properties": {
+        "gate_script": { "type": "string", "minLength": 1 },
         "constitution_rules": { "type": "string" },
         "file_glob": { "type": "string" },
         "analyze_cmd": { "type": "string" },

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "paths": {
+    "last_scan": "last-scan.json",
+    "journal": "journal",
+    "candidates": "candidates"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/hook-contract.schema.json",
+  "title": "Kit Tool Hook Contract",
+  "type": "object",
+  "required": ["contract_version", "input", "output", "failure_policy"],
+  "properties": {
+    "contract_version": { "type": "string", "const": "1" },
+    "input": {
+      "type": "object",
+      "required": ["tool_name", "tool_input"],
+      "properties": {
+        "tool_name": { "type": "string" },
+        "tool_input": { "type": ["object", "string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "output": {
+      "type": "object",
+      "required": ["additional_context"],
+      "properties": { "additional_context": { "type": "string" } },
+      "additionalProperties": true
+    },
+    "failure_policy": { "enum": ["fail-open", "fail-closed"] }
+  },
+  "additionalProperties": false
+}

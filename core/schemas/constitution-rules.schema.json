@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/constitution-rules.schema.json",
+  "title": "Kit Constitution Rules",
+  "type": "object",
+  "required": ["version", "file_glob", "allow_marker", "rules"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "file_glob": { "type": "string", "minLength": 1 },
+    "allow_marker": { "type": "string", "minLength": 1 },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "comment": { "type": "string" },
+          "pattern": { "type": "string" },
+          "patterns_all": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "path_globs": { "type": "array", "items": { "type": "string" } }
+        },
+        "oneOf": [
+          { "required": ["pattern"] },
+          { "required": ["patterns_all"] }
+        ],
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}
