@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "default": ["AGENTS.md", ".agents/kit/core/README.md"],
+  "routes": [
+    {
+      "match": "scripts/ai-gates/**",
+      "context": [".agents/kit/core/contracts/adapter-contract.md", ".agents/kit/core/kit-api.json"]
+    }
+  ]
+}

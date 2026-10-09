@@ -3,7 +3,7 @@
 复制为 `.agents/<project-id>/`，逐项完成 [PROJECT-CHECKLIST.md](PROJECT-CHECKLIST.md)。
 
 ```bash
-cp -R .agents/kit/project-pack.template .agents/my-app
+cp -R .agents/kit/templates/generic .agents/my-app
 # 或：./scripts/ai-config/init_project_pack.sh my-app
 ```
 

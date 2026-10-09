@@ -1,0 +1,10 @@
+{
+  "from": "0.3.x",
+  "to": "0.4.x",
+  "safe": true,
+  "steps": [
+    "更新项目包 project.meta.yaml 的 kit.version",
+    "保留 project-pack.template 兼容入口",
+    "启用 core/cli/context.py 作为按路径上下文发现入口"
+  ]
+}

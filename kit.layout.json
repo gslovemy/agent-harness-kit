@@ -1,0 +1,24 @@
+{
+  "schema_version": "1",
+  "layers": {
+    "core": {
+      "path": "core",
+      "stability": "stable",
+      "purpose": "项目元数据、门禁、pack 解析和适配器契约"
+    },
+    "extensions": {
+      "path": "extensions",
+      "stability": "optional",
+      "purpose": "SDLC 追踪、进化、基准、指标和评审编排"
+    },
+    "templates": {
+      "path": "templates",
+      "stability": "scaffold",
+      "purpose": "新项目初始化模板"
+    }
+  },
+  "compatibility": {
+    "project_pack_template": "project-pack.template",
+    "legacy_scripts": "scripts"
+  }
+}

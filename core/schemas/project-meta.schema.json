@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/project-meta.schema.json",
+  "title": "Agent Workflow Kit project.meta",
+  "type": "object",
+  "required": ["project", "kit", "quality_gate"],
+  "properties": {
+    "project": {
+      "type": "object",
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "name": { "type": "string" },
+        "stack": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "kit": {
+      "type": "object",
+      "required": ["version"],
+      "properties": { "version": { "type": "string" } },
+      "additionalProperties": true
+    },
+    "quality_gate": {
+      "type": "object",
+      "properties": {
+        "constitution_rules": { "type": "string" },
+        "file_glob": { "type": "string" },
+        "analyze_cmd": { "type": "string" },
+        "analyze_scoped": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

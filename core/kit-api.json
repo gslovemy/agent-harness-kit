@@ -1,0 +1,20 @@
+{
+  "api_version": "1",
+  "kit_version": "0.4.0",
+  "schemas": {
+    "project-meta": "core/schemas/project-meta.schema.json",
+    "layout": "kit.layout.json"
+  },
+  "commands": {
+    "gate": "core/cli/gate.sh",
+    "pack": "core/cli/pack.py",
+    "context": "core/cli/context.py",
+    "upgrade": "core/cli/upgrade.py"
+  },
+  "compatibility": "core/compatibility.json",
+  "stability": {
+    "core": "stable",
+    "extensions": "optional",
+    "templates": "scaffold"
+  }
+}

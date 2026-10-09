@@ -1,0 +1,11 @@
+project:
+  id: <project-id>
+  name: <project-id>
+  stack: Python
+kit:
+  version: "0.4.0"
+quality_gate:
+  constitution_rules: .agents/<project-id>/constitution.rules.json
+  file_glob: "*.py"
+  analyze_cmd: "python -m pytest"
+  analyze_scoped: true

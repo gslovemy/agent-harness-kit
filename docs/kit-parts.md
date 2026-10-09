@@ -32,7 +32,7 @@ Kit          可复制的方法 + 脚本 + 空模板     → 多仓库共享、�
 
 ### `VERSION`
 
-- **作用**：Kit 语义版本（如 `0.3.1`）。  
+- **作用**：Kit 语义版本（如 `0.4.0`）。
 - **机制**：`project.meta.yaml` 的 `kit.version` 必须与它相同，`check_ai_consistency.sh` 会比对。  
 - **为什么**：vendor 副本和 submodule 容易漂；没有钉版本就不知道业务仓用的是哪一代骨架。
 

@@ -24,10 +24,39 @@
 
 Cursor / Claude Code / Codex 均读 **根 `AGENTS.md` + 项目包**；kit 供对照与新建项目，不直接链到工具目录。
 
-## Kit 目录
+## Kit 功能目录
+
+Kit 按稳定性和可选性拆成三层：
+
+```text
+kit/
+├── core/                 稳定基础协议
+│   ├── project.meta schema
+│   ├── gate CLI
+│   ├── pack resolver
+│   └── adapter contract
+├── extensions/           可选能力
+│   ├── sdlc-trace
+│   ├── evolution
+│   ├── benchmarks
+│   ├── metrics
+│   └── review-orchestration
+└── templates/            新项目模板
+    ├── Flutter
+    ├── TypeScript
+    ├── Python
+    └── generic
+```
+
+功能目录的机器可读定义见 [`kit.layout.json`](kit.layout.json)。旧的 `scripts/`、`benchmarks/` 等路径暂时保留为兼容来源；`project-pack.template/` 是指向 `templates/generic/` 的兼容软链接。
+
+## 兼容目录
 
 | 路径 | 内容 |
 |------|------|
+| `core/` | 稳定协议、契约和 CLI |
+| `extensions/` | 可选能力的边界与来源 |
+| `templates/` | Flutter / TypeScript / Python / generic 新项目模板 |
 | `docs/` | 方法论：零件说明书 kit-parts、Review 三层、risk_tier、进化、架构 |
 | `schemas/` | ScoutBrief / PlanSpec YAML 契约 |
 | `skills/` | 通用 skill 骨架（`feature-pipeline` / `bug-triage` / `qa-handoff` / `evolve-gates`） |
@@ -37,7 +66,7 @@ Cursor / Claude Code / Codex 均读 **根 `AGENTS.md` + 项目包**；kit 供对
 | `benchmarks/` | mini-benchmark 说明 |
 | `SUBMODULE.md` | submodule / tarball 接入 |
 | `scripts/ai-gates/` | constitution_scan 安装说明 |
-| `project-pack.template/` | **新项目检查清单 + 空目录结构** |
+| `project-pack.template/` | **指向 `templates/generic/` 的兼容软链接** |
 
 ## 导出 / Submodule
 
@@ -56,7 +85,8 @@ git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
 .agents/kit/scripts/install_into_repo.sh
 
 # 2. 建项目包（自动发现，无需改 link_adapters）
-./scripts/ai-config/init_project_pack.sh my-app
+./scripts/ai-config/init_project_pack.sh my-app --template generic
+# Flutter / TypeScript / Python 仅替换项目 meta 模板，其余骨架继承 generic
 
 # 3. 填 AGENTS.md / analyze_cmd（见 docs/portability.md）
 ./scripts/ai-config/link_adapters.sh
@@ -70,6 +100,7 @@ git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
 - **noah-app** 是 kit 的 Flutter 交易 App **实例化**；skill 名带 `noah-` 前缀、rules 含资金/行情等领域规则。
 - kit 内 skill 用中性名（`feature-pipeline`）；项目包可 fork 重命名或 extends 引用 kit 文档。
 - 改 kit 不自动改 noah-app；项目包 `PROJECT-CHECKLIST.md` 记录与 kit 的差异与同步点。
+- 平台化接口、自动迁移、兼容矩阵和按需上下文入口见仓库 [doc/kit-platform.md](../../doc/kit-platform.md)。
 
 ## 版本
 

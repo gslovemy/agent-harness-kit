@@ -18,7 +18,7 @@ quality_gate:
   gate_script: "scripts/ai-gates/quality_gate.sh"
 
 kit:
-  version: "0.3.1"
+  version: "0.4.0"
   path: .agents/kit
 
 risk_tier:
