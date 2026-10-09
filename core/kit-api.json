@@ -9,7 +9,8 @@
     "gate": "core/cli/gate.sh",
     "pack": "core/cli/pack.py",
     "context": "core/cli/context.py",
-    "upgrade": "core/cli/upgrade.py"
+    "upgrade": "core/cli/upgrade.py",
+    "check-adapters": "core/cli/check_adapters.py"
   },
   "compatibility": "core/compatibility.json",
   "stability": {

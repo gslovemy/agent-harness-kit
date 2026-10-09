@@ -3,8 +3,19 @@
 # 用法：./scripts/ai-config/check_ai_consistency.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -d "$SCRIPT_DIR/../../.agents" ]]; then
+  ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+else
+  ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+fi
 cd "$ROOT"
+
+if [[ ! -x "$ROOT/.agents/kit/scripts/ai-config/check_adapters.sh" ]]; then
+  echo "FAIL: 缺少适配层检查器" >&2
+  exit 1
+fi
+"$ROOT/.agents/kit/scripts/ai-config/check_adapters.sh"
 
 RESOLVE="$ROOT/.agents/kit/scripts/ai-config/resolve_pack.py"
 if [[ ! -f "$RESOLVE" ]]; then

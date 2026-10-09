@@ -4,8 +4,25 @@
 # 用法：./scripts/ai-config/link_adapters.sh
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -d "$SCRIPT_DIR/../../.agents" ]]; then
+  ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+else
+  ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+fi
 cd "$ROOT"
+
+case "${1:-}" in
+  --check)
+    exec "$ROOT/.agents/kit/scripts/ai-config/check_adapters.sh"
+    ;;
+  "")
+    ;;
+  *)
+    echo "用法: $0 [--check]" >&2
+    exit 2
+    ;;
+esac
 
 RESOLVE="$ROOT/.agents/kit/scripts/ai-config/resolve_pack.py"
 if [[ ! -f "$RESOLVE" ]]; then
