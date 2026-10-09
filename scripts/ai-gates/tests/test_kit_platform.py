@@ -75,6 +75,17 @@ class KitPlatformTests(unittest.TestCase):
         for path in matrix["legacy_entrypoints"] + matrix["canonical_entrypoints"]:
             self.assertTrue((KIT / path).exists(), path)
 
+    def test_generic_template_contains_platform_inputs(self) -> None:
+        template = KIT / "templates/generic"
+        for name in ("impact-map.json", "test-map.json", "CODEOWNERS.example", "rule-tiers.json"):
+            self.assertTrue((template / name).is_file(), name)
+
+    def test_export_script_includes_platform_commands(self) -> None:
+        export = KIT.parents[1] / "scripts/ai-config/export_kit.sh"
+        text = export.read_text(encoding="utf-8")
+        for name in ("code_graph.py", "impact_check.py", "test_select.py", "ownership_check.py"):
+            self.assertIn(name, text)
+
 
 if __name__ == "__main__":
     unittest.main()

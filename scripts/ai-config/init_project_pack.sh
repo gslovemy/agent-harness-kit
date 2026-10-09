@@ -91,6 +91,13 @@ if [[ -f "$DEST/project.meta.yaml.example" ]]; then
 fi
 
 mkdir -p "$DEST/skills" "$DEST/agents" "$DEST/hooks" "$DEST/benchmarks/cases"
+
+if [[ ! -f "$ROOT/.github/CODEOWNERS" && -f "$GENERIC_TEMPLATE/CODEOWNERS.example" ]]; then
+  mkdir -p "$ROOT/.github"
+  cp "$GENERIC_TEMPLATE/CODEOWNERS.example" "$ROOT/.github/CODEOWNERS"
+  echo "    created .github/CODEOWNERS（请替换占位 owner）"
+fi
+
 if [[ -d "$KIT_ROOT/agents" ]]; then
   rsync -a "$KIT_ROOT/agents/" "$DEST/agents/"
 fi

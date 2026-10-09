@@ -13,6 +13,7 @@ adapters:
 quality_gate:
   file_glob: "*"               # 如 *.dart / *.ts / *.{ts,tsx}
   constitution_rules: .agents/<project-id>/constitution.rules.json
+  constitution_script: "scripts/ai-gates/constitution_scan.sh"
   analyze_cmd: "skip"          # skip | flutter analyze --no-fatal-infos | npm test
   analyze_scoped: false
   gate_script: "scripts/ai-gates/quality_gate.sh"
