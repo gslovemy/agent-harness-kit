@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 KIT_ROOT = Path(__file__).resolve().parents[2]
-REPO_ROOT = KIT_ROOT.parents[1]
+REPO_ROOT = KIT_ROOT.parents[1] if KIT_ROOT.parent.name == ".agents" else KIT_ROOT
 OUTPUT_SOURCE = Path(__file__).with_name("output.py")
 OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output_context", OUTPUT_SOURCE)
 if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:

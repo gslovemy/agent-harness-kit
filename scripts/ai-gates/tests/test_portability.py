@@ -15,15 +15,20 @@ def _find_repo_root() -> Path:
     for parent in here.parents:
         if (parent / ".agents/kit/VERSION").is_file() and (parent / "AGENTS.md").is_file():
             return parent
+    for parent in here.parents:
+        if (parent / "VERSION").is_file() and (parent / "kit.layout.json").is_file():
+            return parent
     return here.parents[3]
 
 
 ROOT = _find_repo_root()
-KIT = ROOT / ".agents/kit"
+KIT = ROOT / ".agents/kit" if (ROOT / ".agents/kit").is_dir() else ROOT
 
 
 class PortabilityContractTests(unittest.TestCase):
     def test_repo_resolve_pack_is_shim(self) -> None:
+        if not (ROOT / ".agents").is_dir():
+            self.skipTest("独立 Kit 仓根 scripts 是实现，不是业务仓 shim")
         path = ROOT / "scripts/ai-config/resolve_pack.py"
         if not path.is_file():
             self.skipTest("no repo resolve_pack.py")
@@ -47,12 +52,16 @@ class PortabilityContractTests(unittest.TestCase):
 
     def test_install_writes_shim_not_kit_impl(self) -> None:
         install = KIT / "scripts/install_into_repo.sh"
+        if not install.is_file():
+            install = ROOT / "scripts/install_into_repo.sh"
         text = install.read_text(encoding="utf-8")
         self.assertIn("resolve_pack.shim.py", text)
         self.assertIn("exclude 'resolve_pack.py'", text)
 
     def test_install_into_temp_writes_shim(self) -> None:
         install = KIT / "scripts/install_into_repo.sh"
+        if not install.is_file():
+            install = ROOT / "scripts/install_into_repo.sh"
         self.assertTrue(install.is_file(), install)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

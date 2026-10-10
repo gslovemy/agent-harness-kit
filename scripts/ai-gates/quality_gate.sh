@@ -12,6 +12,36 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
+if [[ "${1:-}" == "--json" ]]; then
+  shift
+  LOG_FILE="$(mktemp)"
+  trap 'find "$LOG_FILE" -depth -delete' EXIT
+  set +e
+  "$0" "$@" >"$LOG_FILE" 2>&1
+  GATE_STATUS=$?
+  set -e
+  OUTPUT="$ROOT/core/cli/output.py"
+  [[ -f "$OUTPUT" ]] || OUTPUT="$ROOT/.agents/kit/core/cli/output.py"
+  python3 - "$GATE_STATUS" "$LOG_FILE" "$OUTPUT" <<'PY'
+import importlib.util
+import sys
+from pathlib import Path
+
+status_code = int(sys.argv[1])
+log = Path(sys.argv[2]).read_text(encoding="utf-8", errors="replace")
+output_path = Path(sys.argv[3])
+spec = importlib.util.spec_from_file_location("kit_cli_output_gate", output_path)
+if spec is None or spec.loader is None:
+    raise SystemExit("cannot load Kit CLI output module")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+status = "passed" if status_code == 0 else "failed"
+code = "KIT_QUALITY_GATE_OK" if status_code == 0 else "KIT_QUALITY_GATE_FAILED"
+module.emit(module.result(status, code, "质量门禁通过" if status_code == 0 else "质量门禁失败", {"log": log}), json_mode=True)
+PY
+  exit "$GATE_STATUS"
+fi
+
 SKIP_ANALYZE=0
 BASE_REF=""
 STAGED=0

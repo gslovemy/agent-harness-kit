@@ -11,6 +11,8 @@ def _find_kit_root() -> Path:
         candidate = parent / ".agents" / "kit"
         if (candidate / "README.md").is_file():
             return candidate
+        if (parent / "README.md").is_file() and (parent / "kit.layout.json").is_file():
+            return parent
     raise FileNotFoundError(".agents/kit not found")
 
 

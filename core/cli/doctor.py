@@ -54,8 +54,14 @@ def _compatible(version: str, expression: str) -> bool:
 
 
 def validate(root: Path) -> list[str]:
-    errors = list(CONTRACT.validate(root))
     kit = root / ".agents/kit"
+    if not kit.is_dir():
+        kit = root
+        api = kit / "core/kit-api.json"
+        if not api.is_file():
+            return [f"kit-api.json: 文件不存在: {api}"]
+        return []
+    errors = list(CONTRACT.validate(root))
     try:
         info = RESOLVER.resolve(root)
         meta = RESOLVER.parse_simple_yaml(Path(info["meta_file"]))

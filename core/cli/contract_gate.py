@@ -23,9 +23,10 @@ OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
 OUTPUT_SPEC.loader.exec_module(OUTPUT)
 
 
-def _load_resolver():
-    root = Path(__file__).resolve().parents[4]
+def _load_resolver(root: Path):
     source = root / ".agents/kit/scripts/ai-config/resolve_pack.py"
+    if not source.is_file():
+        source = root / "scripts/ai-config/resolve_pack.py"
     spec = importlib.util.spec_from_file_location("kit_resolve_pack_contract", source)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"无法加载 resolver: {source}")
@@ -138,7 +139,7 @@ def validate(root: Path) -> list[str]:
         errors.append(f"稳定 API 文档不存在: {contracts}")
 
     try:
-        resolver = _load_resolver()
+        resolver = _load_resolver(root)
         info = resolver.resolve(root)
         meta = resolver.parse_simple_yaml(Path(info["meta_file"]))
     except (FileNotFoundError, OSError, RuntimeError) as exc:

@@ -30,6 +30,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     test_dir = root / ".agents/kit/scripts/ai-gates/tests"
+    if not test_dir.is_dir():
+        test_dir = root / "scripts/ai-gates/tests"
     command = [sys.executable, "-m", "unittest", "discover", "-s", str(test_dir), "-p", "test_*.py"]
     environment = dict(os.environ)
     environment["KIT_COMPATIBILITY_RUN"] = "1"

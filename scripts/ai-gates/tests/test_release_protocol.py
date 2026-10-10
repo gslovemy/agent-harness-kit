@@ -10,14 +10,18 @@ from pathlib import Path
 
 
 def _find_root() -> Path:
-    for parent in Path(__file__).resolve().parents:
+    parents = Path(__file__).resolve().parents
+    for parent in parents:
         if (parent / ".agents/kit/core/kit-api.json").is_file():
+            return parent
+    for parent in parents:
+        if (parent / "core/kit-api.json").is_file() and (parent / "kit.layout.json").is_file():
             return parent
     raise FileNotFoundError("repository root not found")
 
 
 ROOT = _find_root()
-KIT = ROOT / ".agents/kit"
+KIT = ROOT / ".agents/kit" if (ROOT / ".agents/kit").is_dir() else ROOT
 DOCTOR = KIT / "core/cli/doctor.py"
 MIGRATE = KIT / "core/cli/migrate.py"
 COMPAT = KIT / "core/cli/compatibility.py"
@@ -31,6 +35,8 @@ class ReleaseProtocolTests(unittest.TestCase):
             self.assertIn(command, api["commands"])
 
     def test_project_meta_declares_compatibility_channel_and_extensions(self) -> None:
+        if not (ROOT / ".agents/noah-app/project.meta.yaml").is_file():
+            self.skipTest("独立 Kit 仓没有 noah-app 项目包")
         text = (ROOT / ".agents/noah-app/project.meta.yaml").read_text(encoding="utf-8")
         self.assertIn("compatibility:", text)
         self.assertIn("channel: stable", text)
@@ -50,6 +56,8 @@ class ReleaseProtocolTests(unittest.TestCase):
         self.assertEqual(payload["code"], "KIT_DOCTOR_OK")
 
     def test_compatibility_tests_json_pass_for_current_project(self) -> None:
+        if not (ROOT / ".agents/noah-app").is_dir():
+            self.skipTest("独立 Kit 仓不运行项目包兼容性编排")
         result = subprocess.run(
             [sys.executable, str(COMPAT), "--root", str(ROOT), "--json"],
             text=True,
