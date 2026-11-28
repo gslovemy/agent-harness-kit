@@ -1,0 +1,10 @@
+{
+  "from": "0.4.x",
+  "to": "0.5.x",
+  "safe": true,
+  "steps": [
+    "更新项目包 project.meta.yaml 的 kit.version 至 0.5.0 与 compatibility >=0.4.0 <0.6.0",
+    "运行 core/cli/adapter_compile.py 补齐 Antigravity/Cursor/Claude Code/Codex 四端适配层",
+    "按需启用 token_budget.enforce 与 extensions/patrol 可插拔巡检扩展"
+  ]
+}

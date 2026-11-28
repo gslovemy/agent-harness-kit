@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="执行可回滚的 Kit 项目包迁移")
     parser.add_argument("--root", default=".")
     parser.add_argument("--from", dest="source_version")
-    parser.add_argument("--to", default="0.4.0")
+    parser.add_argument("--to", default=UPGRADE.default_kit_version())
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--dry-run", action="store_true")
     modes.add_argument("--apply", action="store_true")

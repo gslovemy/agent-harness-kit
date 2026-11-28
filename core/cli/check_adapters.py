@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate generated AI-tool adapters against the project-pack source of truth."""
+"""Validate generated AI-tool adapters against the project-pack source of truth.
+
+Supports both legacy symlink mode and v0.5 compiled four-runtime adapters
+(Antigravity + Cursor + Claude Code + Codex).
+"""
 from __future__ import annotations
 
 import argparse
@@ -7,28 +11,28 @@ import importlib.util
 from pathlib import Path
 
 
-OUTPUT_SOURCE = Path(__file__).with_name("output.py")
-OUTPUT_SPEC = importlib.util.spec_from_file_location("kit_cli_output_adapters", OUTPUT_SOURCE)
-if OUTPUT_SPEC is None or OUTPUT_SPEC.loader is None:
-    raise RuntimeError(f"无法加载 CLI 输出模块: {OUTPUT_SOURCE}")
-OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
-OUTPUT_SPEC.loader.exec_module(OUTPUT)
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"无法加载模块: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+OUTPUT = _load("kit_cli_output_adapters", Path(__file__).with_name("output.py"))
+COMPILER = _load("kit_adapter_compiler_check", Path(__file__).with_name("adapter_compile.py"))
 
 
 def _load_resolver(root: Path):
     candidates = (
         root / ".agents/kit/scripts/ai-config/resolve_pack.py",
         root / "scripts/ai-config/resolve_pack.py",
+        Path(__file__).resolve().parents[2] / "scripts/ai-config/resolve_pack.py",
     )
     for path in candidates:
-        if not path.is_file():
-            continue
-        spec = importlib.util.spec_from_file_location("kit_resolve_pack", path)
-        if spec is None or spec.loader is None:
-            continue
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+        if path.is_file():
+            return _load("kit_resolve_pack_check_adapters", path)
     raise FileNotFoundError("缺少 resolve_pack.py，无法发现项目包")
 
 
@@ -46,14 +50,31 @@ def _check_link(root: Path, rel: str, expected: Path, errors: list[str]) -> None
         errors.append(f"适配软链目标错误: {rel} -> {actual}（期望 {expected}）")
 
 
-def _check_directory_links(
+def _check_directory_links(root: Path, directory: str, source: Path, errors: list[str]) -> None:
+    _check_link(root, directory, source, errors)
+
+
+def _check_compiled_or_link(
     root: Path,
-    directory: str,
+    rel: str,
     source: Path,
+    expected_compiled: str | None,
     errors: list[str],
 ) -> None:
-    target = root / directory
-    _check_link(root, directory, source, errors)
+    path = root / rel
+    if expected_compiled is None:
+        _check_link(root, rel, source, errors)
+        return
+    if path.is_symlink():
+        # Legacy symlink mode remains accepted for backward compatibility
+        _check_link(root, rel, source, errors)
+        return
+    if not path.is_file():
+        errors.append(f"缺少编译适配规则: {rel}")
+        return
+    actual = path.read_text(encoding="utf-8")
+    if actual != expected_compiled:
+        errors.append(f"适配规则与真源不一致（疑似手改或未同步）: {rel}")
 
 
 def validate(root: Path, pack: Path) -> list[str]:
@@ -72,25 +93,50 @@ def validate(root: Path, pack: Path) -> list[str]:
         if source.is_dir():
             _check_directory_links(root, f".cursor/{name}", source, errors)
             _check_directory_links(root, f".claude/{name}", source, errors)
+            if name == "skills" and (root / ".agents/skills").exists():
+                _check_directory_links(root, ".agents/skills", source, errors)
 
     rules_source = pack / "rules"
-    rules_dir = root / ".cursor/rules"
-    expected_rules: set[str] = set()
+    cursor_rules_dir = root / ".cursor/rules"
+    agy_rules_dir = root / ".agents/rules"
+    expected_cursor: set[str] = set()
+    expected_agy: set[str] = set()
+
     if rules_source.is_dir():
         for source in sorted(rules_source.glob("*.md")):
-            output = "README.md" if source.name == "README.md" else f"{source.stem}.mdc"
-            expected_rules.add(output)
-            _check_link(root, f".cursor/rules/{output}", source, errors)
-    if rules_dir.is_dir():
-        actual_rules = {
-            path.name
-            for path in rules_dir.iterdir()
-            if path.name != ".DS_Store"
-        }
-        for stale in sorted(actual_rules - expected_rules):
+            source_rel = str(source.relative_to(root))
+            if source.name == "README.md":
+                expected_cursor.add("README.md")
+                _check_link(root, ".cursor/rules/README.md", source, errors)
+                continue
+            raw_text = source.read_text(encoding="utf-8")
+            cursor_name = f"{source.stem}.mdc"
+            expected_cursor.add(cursor_name)
+            expected_agy.add(source.name)
+
+            compiled_cursor = COMPILER.compile_cursor_rule(source_rel, raw_text)
+            _check_compiled_or_link(
+                root, f".cursor/rules/{cursor_name}", source, compiled_cursor, errors
+            )
+
+            # Validate Antigravity rules when `.agents/rules` exists (v0.5+)
+            if agy_rules_dir.is_dir():
+                compiled_agy = COMPILER.compile_antigravity_rule(source_rel, raw_text)
+                _check_compiled_or_link(
+                    root, f".agents/rules/{source.name}", source, compiled_agy, errors
+                )
+
+    if cursor_rules_dir.is_dir():
+        actual_rules = {p.name for p in cursor_rules_dir.iterdir() if p.name != ".DS_Store"}
+        for stale in sorted(actual_rules - expected_cursor):
             errors.append(f"适配层存在陈旧规则: .cursor/rules/{stale}")
-    elif expected_rules:
+    elif expected_cursor:
         errors.append("缺少适配目录: .cursor/rules")
+
+    if agy_rules_dir.is_dir():
+        actual_agy = {p.name for p in agy_rules_dir.iterdir() if p.name != ".DS_Store"}
+        for stale in sorted(actual_agy - expected_agy):
+            errors.append(f"Antigravity 适配层存在陈旧规则: .agents/rules/{stale}")
 
     hooks_source = pack / "hooks"
     hooks_dir = root / ".cursor/hooks"
@@ -102,9 +148,7 @@ def validate(root: Path, pack: Path) -> list[str]:
             expected_hooks.add(source.name)
             _check_link(root, f".cursor/hooks/{source.name}", source, errors)
     if hooks_dir.is_dir():
-        actual_hooks = {
-            path.name for path in hooks_dir.iterdir() if path.name != ".DS_Store"
-        }
+        actual_hooks = {p.name for p in hooks_dir.iterdir() if p.name != ".DS_Store"}
         for stale in sorted(actual_hooks - expected_hooks):
             errors.append(f"适配层存在陈旧 hook: .cursor/hooks/{stale}")
     elif expected_hooks:

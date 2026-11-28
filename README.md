@@ -78,22 +78,24 @@ git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
 # 详见 SUBMODULE.md
 ```
 
-## 新项目（5 步）
+## 新项目（v0.5 一键生成 & 自动补充）
 
 ```bash
-# 1. 接入 kit 后安装通用脚本（不写死项目名）
-.agents/kit/scripts/install_into_repo.sh
+# 1. 一键探测仓库画像、生成项目包 + AGENTS.md + 四端薄壳（Antigravity/Cursor/Claude/Codex）并过门禁自检
+python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 
-# 2. 建项目包（自动发现，无需改 link_adapters）
-./scripts/ai-config/init_project_pack.sh my-app --template generic
-# Flutter / TypeScript / Python 仅替换项目 meta 模板，其余骨架继承 generic
+# 2. 一键扫描规范缺口、按 A(静态正则)/B(按需Rule)/C(薄壳Skill) 三轨补充并同步四端薄壳
+python3 .agents/kit/core/cli/supplement.py scan --root .
+python3 .agents/kit/core/cli/supplement.py scaffold --root . --track C --id my-skill --desc "..."
+python3 .agents/kit/core/cli/supplement.py apply --root .
 
-# 3. 填 AGENTS.md / analyze_cmd（见 docs/portability.md）
-./scripts/ai-config/link_adapters.sh
-./scripts/ai-gates/run_benchmarks.sh
+# 3. 可插拔周期性巡检与防劣化自升级（默认关闭，不依赖 Antigravity 定时任务，按需启停）
+python3 .agents/kit/extensions/patrol/patrol.py run --root . --mode report_only
+python3 .agents/kit/extensions/patrol/patrol.py enable --root . --driver github-actions   # 或 local-launchd / git-hook
+python3 .agents/kit/extensions/patrol/patrol.py disable --root . --driver github-actions
 ```
 
-详见 [docs/portability.md](docs/portability.md)。
+传统分步方式同样保持兼容（详见 [docs/portability.md](docs/portability.md)）。
 
 ## 与 noah-app 的关系
 
