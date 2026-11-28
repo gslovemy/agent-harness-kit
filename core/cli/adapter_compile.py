@@ -137,7 +137,7 @@ def compile_antigravity_rule(source_rel: str, raw_text: str) -> str:
     if norm["description"]:
         header.append(f"description: {_yaml_scalar(norm['description'])}")
     if norm["globs"]:
-        header.append("globs: [" + ", ".join(_yaml_scalar(g) for g in norm["globs"]) + "]")
+        header.append("globs: " + _yaml_scalar(", ".join(norm["globs"])))
     header.append("---")
     return "\n".join(header) + f"\n\n{_fingerprint(source_rel, raw_text)}\n\n{body.rstrip()}\n"
 

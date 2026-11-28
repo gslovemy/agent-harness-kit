@@ -87,6 +87,8 @@ class V05PortableFrameworkTests(unittest.TestCase):
             self.assertTrue(cur_rule.is_file())
             self.assertIn("trigger: always_on", agy_rule.read_text(encoding="utf-8"))
             self.assertIn("alwaysApply: true", cur_rule.read_text(encoding="utf-8"))
+            fe_agy = (root / ".agents/rules/frontend-discipline.md").read_text(encoding="utf-8")
+            self.assertIn('globs: "src/**/*.ts, src/**/*.tsx, src/**/*.css"', fe_agy)
             self.assertTrue((root / ".agents/skills").is_symlink())
             self.assertTrue((root / ".cursor/skills").is_symlink())
             self.assertTrue((root / ".claude/skills").is_symlink())
