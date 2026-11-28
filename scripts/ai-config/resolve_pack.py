@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 
-SKIP_DIR_NAMES = {"kit"}
+SKIP_DIR_NAMES = {"kit", "rules", "skills", "agents", "hooks"}
 
 
 def _output_module():

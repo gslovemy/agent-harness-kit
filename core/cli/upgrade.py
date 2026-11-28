@@ -17,6 +17,15 @@ OUTPUT = importlib.util.module_from_spec(OUTPUT_SPEC)
 OUTPUT_SPEC.loader.exec_module(OUTPUT)
 
 
+def default_kit_version() -> str:
+    version_file = Path(__file__).resolve().parents[2] / "VERSION"
+    if version_file.is_file():
+        val = version_file.read_text(encoding="utf-8").strip()
+        if val:
+            return val
+    return "0.5.0"
+
+
 def find_meta_files(root: Path) -> list[Path]:
     agents = root / ".agents"
     if not agents.is_dir():
@@ -24,7 +33,7 @@ def find_meta_files(root: Path) -> list[Path]:
     return sorted(
         meta
         for meta in agents.glob("*/project.meta.yaml")
-        if meta.parent.name not in {"kit", "project-pack.template"}
+        if meta.parent.name not in {"kit", "project-pack.template", "rules", "skills", "agents", "hooks"}
     )
 
 
@@ -52,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--apply", action="store_true")
-    parser.add_argument("--to", default="0.4.0")
+    parser.add_argument("--to", default=default_kit_version())
     parser.add_argument("--json", action="store_true", help="emit stable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()

@@ -215,6 +215,17 @@ def validate(root: Path) -> list[str]:
         path = evolution / relative
         if not path.exists():
             errors.append(f"evolution 目录缺少 {relative}: {path}")
+
+    token_budget = meta.get("token_budget", {})
+    if str(token_budget.get("enforce", "")).strip().lower() == "true":
+        tbg_path = Path(__file__).with_name("token_budget_gate.py")
+        if tbg_path.is_file():
+            tbg_spec = importlib.util.spec_from_file_location("kit_token_budget_in_contract", tbg_path)
+            if tbg_spec is not None and tbg_spec.loader is not None:
+                tbg_mod = importlib.util.module_from_spec(tbg_spec)
+                tbg_spec.loader.exec_module(tbg_mod)
+                tb_report = tbg_mod.evaluate(root, pack=pack, budget_cfg=token_budget, check_kit_skills=False)
+                errors.extend(tb_report.get("errors", []))
     return errors
 
 

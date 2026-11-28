@@ -19,14 +19,30 @@ quality_gate:
   gate_script: "scripts/ai-gates/quality_gate.sh"
 
 kit:
-  version: "0.4.0"
+  version: "0.5.0"
   path: .agents/kit
-  compatibility: ">=0.4.0 <0.5.0"
+  compatibility: ">=0.4.0 <0.6.0"
   channel: stable
   enabled_extensions: ""
   features:
     experimental_sdlc_gate: false
     experimental_metrics: false
+
+token_budget:
+  enforce: true
+  skill_max_bytes: 4096
+  always_on_max_count: 3
+  always_on_max_bytes: 8192
+  agents_max_bytes: 8192
+
+patrol:
+  enabled: false
+  mode: "l1_auto_l2_pr"
+  skill_eval: "structural"
+  branch_prefix: "chore/kit-patrol"
+  schedule_cron: "0 9 * * 1"
+  git_merge_interval: "10"
+  dev_ports: ""
 
 rule_policy:
   file: .agents/<project-id>/rule-tiers.json

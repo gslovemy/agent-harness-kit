@@ -1,6 +1,6 @@
 {
   "matrix_version": "1",
-  "supported_project_pack_versions": ["0.3.x", "0.4.x"],
+  "supported_project_pack_versions": ["0.3.x", "0.4.x", "0.5.x"],
   "supported_api_versions": ["1"],
   "release_channels": ["stable", "beta", "canary"],
   "canonical_entrypoints": [
@@ -11,6 +11,11 @@
     "core/cli/doctor.py",
     "core/cli/migrate.py",
     "core/cli/compatibility.py",
+    "core/cli/adapter_compile.py",
+    "core/cli/token_budget_gate.py",
+    "core/cli/bootstrap.py",
+    "core/cli/supplement.py",
+    "extensions/patrol/patrol.py",
     "templates/generic"
   ],
   "legacy_entrypoints": [
@@ -19,6 +24,7 @@
     "project-pack.template"
   ],
   "migration": {
-    "0.3.x->0.4.x": "core/migrations/0.4.0.json"
+    "0.3.x->0.4.x": "core/migrations/0.4.0.json",
+    "0.4.x->0.5.x": "core/migrations/0.5.0.json"
   }
 }

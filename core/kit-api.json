@@ -1,6 +1,6 @@
 {
   "api_version": "1",
-  "kit_version": "0.4.0",
+  "kit_version": "0.5.0",
   "schemas": {
     "project-meta": "core/schemas/project-meta.schema.json",
     "constitution-rules": "core/schemas/constitution-rules.schema.json",
@@ -17,6 +17,10 @@
     "context": "core/cli/context.py",
     "upgrade": "core/cli/upgrade.py",
     "check-adapters": "core/cli/check_adapters.py",
+    "adapter-compile": "core/cli/adapter_compile.py",
+    "token-budget-gate": "core/cli/token_budget_gate.py",
+    "bootstrap": "core/cli/bootstrap.py",
+    "supplement": "core/cli/supplement.py",
     "contract-gate": "core/cli/contract_gate.py",
     "doctor": "core/cli/doctor.py",
     "migrate": "core/cli/migrate.py",
