@@ -226,6 +226,10 @@ class V05PortableFrameworkTests(unittest.TestCase):
             ):
                 en = _run([sys.executable, str(PATROL), "enable", "--root", str(root), "--driver", drv, *extra, "--json"])
                 self.assertEqual(en.returncode, 0, en.stdout + en.stderr)
+                if drv == "local-launchd":
+                    st = _run([sys.executable, str(PATROL), "status", "--root", str(root), "--launchd-dir", str(launchd_dir), "--json"])
+                    self.assertEqual(st.returncode, 0, st.stdout + st.stderr)
+                    self.assertTrue(json.loads(st.stdout)["data"]["drivers"]["local-launchd"])
                 dis = _run([sys.executable, str(PATROL), "disable", "--root", str(root), "--driver", drv, *extra, "--json"])
                 self.assertEqual(dis.returncode, 0, dis.stdout + dis.stderr)
 
@@ -268,6 +272,55 @@ class V05PortableFrameworkTests(unittest.TestCase):
             ev = mod.evaluate_skill_change(good_skill, bad_skill, mode="structural")
             self.assertFalse(ev["accepted"])
             self.assertTrue(ev["regressions"])
+
+    def test_multiline_yaml_and_prefixed_skill_dedup(self) -> None:
+        ac_spec = importlib.util.spec_from_file_location("ac_test", ADAPTER_COMPILE)
+        ac = importlib.util.module_from_spec(ac_spec)
+        ac_spec.loader.exec_module(ac)
+        meta_folded, _ = ac.parse_rule_source(
+            "---\nname: demo\ndescription: >-\n  第一行说明\n  第二行说明\n---\n\n正文\n"
+        )
+        self.assertEqual(meta_folded["description"], "第一行说明 第二行说明")
+        meta_literal, _ = ac.parse_rule_source(
+            "---\nname: demo2\ndescription: |\n  line1\n  line2\n---\n"
+        )
+        self.assertEqual(meta_literal["description"], "line1\nline2")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "prefixed-app"
+            root.mkdir()
+            _init_git(root)
+            (root / "package.json").write_text(
+                json.dumps({"name": "prefixed-app", "dependencies": {"three": "^0.187.0"}}),
+                encoding="utf-8",
+            )
+            boot = _run([sys.executable, str(BOOTSTRAP), "--root", str(root), "--auto", "--mode", "symlink", "--json"])
+            self.assertEqual(boot.returncode, 0, boot.stdout + boot.stderr)
+            sc = _run(
+                [
+                    sys.executable,
+                    str(SUPPLEMENT),
+                    "scaffold",
+                    "--root",
+                    str(root),
+                    "--track",
+                    "C",
+                    "--id",
+                    "lab-3d-lookdev",
+                    "--desc",
+                    "3D 舞台质感还原",
+                    "--json",
+                ]
+            )
+            self.assertEqual(sc.returncode, 0, sc.stdout + sc.stderr)
+            scanned = _run([sys.executable, str(SUPPLEMENT), "scan", "--root", str(root), "--json"])
+            self.assertEqual(scanned.returncode, 0, scanned.stdout + scanned.stderr)
+            gaps = json.loads(scanned.stdout)["data"]["gaps"]
+            self.assertFalse(any(g["suggested_id"] == "3d-lookdev" for g in gaps))
+
+            rep = _run([sys.executable, str(PATROL), "run", "--root", str(root), "--mode", "report_only", "--json"])
+            self.assertEqual(rep.returncode, 0, rep.stdout + rep.stderr)
+            self.assertEqual(json.loads(rep.stdout)["data"]["l3_alerts"], [])
 
 
 if __name__ == "__main__":

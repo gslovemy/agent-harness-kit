@@ -277,11 +277,16 @@ def cmd_demote(
     payloads = load_payloads(journal_sources(evo, journal))
     counts = hit_counter(payloads)
     rule_ids = load_rule_ids(info)
-    dead = [
-        {"id": rid, "hits": 0, "reason": "journal 零命中：疑似死规则"}
-        for rid in rule_ids
-        if counts.get(rid, 0) == 0
-    ]
+    if len(payloads) == 0:
+        dead = []
+        note = "尚无扫描历史（journal_files=0），暂不判定死规则；退役任何规则须人确认，绝不自动改 constitution.rules.json"
+    else:
+        dead = [
+            {"id": rid, "hits": 0, "reason": "journal 零命中：疑似死规则"}
+            for rid in rule_ids
+            if counts.get(rid, 0) == 0
+        ]
+        note = "只读候选；退役任何规则须人确认，绝不自动改 constitution.rules.json"
     suspected: list[dict] = []
     if fp_metrics:
         metrics = _load_json_file(Path(fp_metrics))
@@ -307,7 +312,7 @@ def cmd_demote(
         "journal_files": len(payloads),
         "dead_rules": dead,
         "suspected_false_positive": suspected,
-        "note": "只读候选；退役任何规则须人确认，绝不自动改 constitution.rules.json",
+        "note": note,
     }
     lines = [
         f"[demote] rules={len(rule_ids)} journal={len(payloads)}",

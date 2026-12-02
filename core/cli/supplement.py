@@ -108,10 +108,15 @@ def scan_gaps(root: Path) -> dict[str, Any]:
     prev_deps = set(prev_profile.get("dependencies") or [])
     curr_deps = set(current_profile.get("dependencies") or [])
     new_deps = sorted(curr_deps - prev_deps)
+    existing_all = existing_rules | existing_skills
     for dep, hint in DEPENDENCY_HINTS.items():
         if dep in curr_deps or dep in (current_profile.get("frameworks") or []):
             slug = hint["slug"]
-            if slug not in existing_rules and slug not in existing_skills and dep not in all_existing_names:
+            covered_by_slug = any(
+                name == slug or name.endswith(f"-{slug}") or slug in name
+                for name in existing_all
+            )
+            if not covered_by_slug and dep not in all_existing_names:
                 gaps.append(
                     {
                         "source": "stack_drift",
