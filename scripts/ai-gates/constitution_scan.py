@@ -24,7 +24,10 @@ from pathlib import Path
 
 
 def repo_root() -> Path:
-    return Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[2]
+    if root.name == "kit" and root.parent.name == ".agents":
+        return root.parent.parent
+    return root
 
 
 def _try_resolve_pack(root: Path) -> Path | None:
@@ -107,7 +110,10 @@ def glob_to_regex(pattern: str) -> re.Pattern[str]:
     parts: list[str] = ["^"]
     i = 0
     while i < len(p):
-        if p[i : i + 2] == "**":
+        if p[i : i + 3] == "**/":
+            parts.append("(?:.*/)?")
+            i += 3
+        elif p[i : i + 2] == "**":
             parts.append(".*")
             i += 2
         elif p[i] == "*":

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://noah-app/kit/pillars/attention.schema.json",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/pillars/attention.schema.json",
   "title": "AttentionDecision",
   "description": "支柱三·注意力经济学 门禁的决策输入/输出契约（scripts/ai-gates/attention_gate.py）。审查深度 = f(风险档 L0-L3, 信任档 T0-T3)：把稀缺人审当预算，按 风险 × 信任 投放。信任档由支柱二 metrics 的 trust[].score 分箱得来。红线（资金/2FA 或 L3）强制深审，无视信任。",
   "type": "object",

@@ -10,5 +10,5 @@
 # Config: .agents/<project>/constitution.rules.json (see project.meta.yaml)
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-exec python3 "$ROOT/scripts/ai-gates/constitution_scan.py" "$@"
+SCRIPT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+exec python3 "$SCRIPT_ROOT/scripts/ai-gates/constitution_scan.py" "$@"

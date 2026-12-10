@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://noah-app/kit/substrate/schemas/test-cases.schema.json",
+  "$id": "https://gslovemy.github.io/agent-workflow-kit/substrate/schemas/test-cases.schema.json",
   "title": "TestCases",
   "description": "用例草案：阶段2 由 spec 验收标准生成（先失败），阶段3 code-to-green。每条 trace 指向 spec 的某个验收标准，形成 spec→test 追溯链。",
   "type": "object",

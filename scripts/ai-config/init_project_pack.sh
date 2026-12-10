@@ -101,7 +101,7 @@ fi
 if [[ -d "$KIT_ROOT/agents" ]]; then
   rsync -a "$KIT_ROOT/agents/" "$DEST/agents/"
 fi
-for sk in feature-pipeline bug-triage qa-handoff evolve-gates; do
+for sk in feature-pipeline bug-triage qa-handoff evolve-gates git-commit-pro arch-de-entropy; do
   if [[ -d "$KIT_ROOT/skills/$sk" ]]; then
     rsync -a "$KIT_ROOT/skills/$sk/" "$DEST/skills/$sk/"
   fi

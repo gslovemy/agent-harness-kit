@@ -3,10 +3,18 @@
 # 若存在 pack/benchmarks/extra.sh 再跑项目附加校验。
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SCRIPT_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ "$SCRIPT_ROOT" == */.agents/kit ]]; then
+  ROOT="${SCRIPT_ROOT%/.agents/kit}"
+  KIT_ROOT="$SCRIPT_ROOT"
+else
+  ROOT="$SCRIPT_ROOT"
+  KIT_ROOT="$ROOT"
+  [[ -d "$ROOT/.agents/kit" ]] && KIT_ROOT="$ROOT/.agents/kit"
+fi
 cd "$ROOT"
 
-RESOLVE="$ROOT/.agents/kit/scripts/ai-config/resolve_pack.py"
+RESOLVE="$KIT_ROOT/scripts/ai-config/resolve_pack.py"
 if [[ ! -f "$RESOLVE" ]]; then
   RESOLVE="$ROOT/scripts/ai-config/resolve_pack.py"
 fi
@@ -16,7 +24,7 @@ CASES="$CASES_DIR"
 RULES="$CONSTITUTION_RULES"
 SCAN="$ROOT/scripts/ai-gates/constitution_scan.py"
 if [[ ! -f "$SCAN" ]]; then
-  SCAN="$ROOT/.agents/kit/scripts/ai-gates/constitution_scan.py"
+  SCAN="$KIT_ROOT/scripts/ai-gates/constitution_scan.py"
 fi
 FAIL=0
 

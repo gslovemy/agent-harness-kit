@@ -15,7 +15,9 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import re
 from pathlib import Path
@@ -23,6 +25,8 @@ from typing import Any
 
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+HOTSPOT_IGNORED_PREFIXES = (".agents", ".cursor", ".claude", ".github", "doc", "docs", "logs", "tmp")
 
 DEPENDENCY_HINTS: dict[str, dict[str, str]] = {
     "three": {"track": "C", "slug": "3d-lookdev", "reason": "检测到 Three.js 依赖，建议补充 3D PBR/光影与机位验收 Skill"},
@@ -122,17 +126,21 @@ def scan_gaps(root: Path) -> dict[str, Any]:
                     }
                 )
 
-    # 2. Recent git fix hotspots (>= 3 fixes in same scope)
+    # 2. Recent git fix hotspots (>= 3 fixes in same code scope; ignore doc/meta directories)
     for hotspot in current_profile.get("recent_fix_hotspots") or []:
+        scope = str(hotspot["scope"])
+        top_seg = Path(scope).parts[0] if Path(scope).parts else scope
+        if top_seg in HOTSPOT_IGNORED_PREFIXES or scope.endswith(".md"):
+            continue
         if hotspot["count"] >= 3:
-            slug = BOOTSTRAP.slugify_project_id(f"guard-{hotspot['scope']}")
+            slug = BOOTSTRAP.slugify_project_id(f"guard-{scope}")
             if slug not in existing_rules:
                 gaps.append(
                     {
                         "source": "git_fix_hotspot",
                         "track": "B",
                         "suggested_id": slug,
-                        "reason": f"目录 {hotspot['scope']} 近期出现 {hotspot['count']} 次 fix 提交，建议补充防复发规则或静态门禁",
+                        "reason": f"目录 {scope} 近期出现 {hotspot['count']} 次 fix 提交，建议补充防复发规则或静态门禁",
                     }
                 )
 
@@ -166,6 +174,16 @@ def scan_gaps(root: Path) -> dict[str, Any]:
     }
 
 
+def _normalize_glob_args(raw_globs: list[str] | None) -> list[str]:
+    out: list[str] = []
+    for item in raw_globs or []:
+        for part in str(item).split(","):
+            val = part.strip()
+            if val and val not in out:
+                out.append(val)
+    return out
+
+
 def scaffold_item(
     root: Path,
     track: str,
@@ -174,9 +192,11 @@ def scaffold_item(
     description: str | None = None,
     scope: str = "on_demand",
     tier: str = "experimental",
+    globs: list[str] | None = None,
     pattern: str | None = None,
     seed_line: str | None = None,
     seed_file: str = "src/example.ts",
+    path_globs: list[str] | None = None,
     approve_stable: bool = False,
 ) -> dict[str, Any]:
     if not SLUG_RE.match(slug):
@@ -191,6 +211,8 @@ def scaffold_item(
     info = resolver.resolve(root)
     pack = Path(info["pack_path"])
     created: list[str] = []
+    notes: list[str] = []
+    next_steps: list[str] = []
 
     track = track.upper()
     display_title = title or slug.replace("-", " ").title()
@@ -202,12 +224,13 @@ def scaffold_item(
         cand_path = cand_dir / f"{slug}.json"
         if cand_path.exists():
             raise FileExistsError(f"A 轨候选规则已存在: {cand_path}")
+        norm_path_globs = _normalize_glob_args(path_globs)
         cand_body = {
             "id": slug,
             "status": "proposed",
             "rationale": desc,
             "pattern": pattern or f"TODO_REGEX_FOR_{slug.upper().replace('-', '_')}",
-            "path_globs": [],
+            "path_globs": norm_path_globs,
             "seed_file": seed_file,
             "seed_line": seed_line or f"// TODO: triggering line for {slug}",
             "expect": "fail",
@@ -215,14 +238,23 @@ def scaffold_item(
         cand_path.write_text(json.dumps(cand_body, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         created.append(str(cand_path.relative_to(root)))
 
-        # Scaffold benchmark case if pattern is concrete
+        # Scaffold benchmark case if pattern is concrete (capture stdout to keep --json clean)
         if pattern and seed_line:
             evolve_path = root / ".agents/kit/scripts/ai-gates/evolve_propose.py"
             if not evolve_path.is_file():
                 evolve_path = Path(__file__).resolve().parents[2] / "scripts/ai-gates/evolve_propose.py"
             evolve = _load("kit_evolve_in_supplement", evolve_path)
-            evolve.cmd_scaffold(info, cand_path)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                evolve.cmd_scaffold(info, cand_path)
+            captured = buf.getvalue().strip()
+            if captured:
+                notes.append(captured)
             created.append(f"{info['pack_rel']}/benchmarks/cases/*-{slug}/")
+
+        next_steps.append(
+            f"人工审阅 {cand_path.relative_to(root)} 后，将规则项写入 {info['pack_rel']}/constitution.rules.json 并运行 ./.agents/kit/scripts/ai-gates/run_benchmarks.sh 验证生效"
+        )
 
     elif track == "B":
         rules_dir = pack / "rules"
@@ -230,10 +262,12 @@ def scaffold_item(
         rule_path = rules_dir / f"{slug}.md"
         if rule_path.exists():
             raise FileExistsError(f"B 轨规则已存在: {rule_path}")
+        norm_globs = _normalize_glob_args(globs)
+        globs_line = f"globs: {json.dumps(norm_globs, ensure_ascii=False)}\n" if norm_globs else ""
         rule_text = f"""---
 scope: {scope}
 description: "{desc}"
-tier: {tier}
+{globs_line}tier: {tier}
 ---
 
 # {display_title}
@@ -305,7 +339,12 @@ description: "{desc}"
     else:
         raise ValueError(f"不支持的轨道: {track}（仅支持 A / B / C）")
 
-    return {"track": track, "slug": slug, "created": created}
+    res: dict[str, Any] = {"track": track, "slug": slug, "created": created}
+    if notes:
+        res["scaffold_notes"] = notes
+    if next_steps:
+        res["next_steps"] = next_steps
+    return res
 
 
 def validate_pack(root: Path) -> dict[str, Any]:
@@ -373,9 +412,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--desc", default=None)
     sc.add_argument("--scope", choices=("on_demand", "always"), default="on_demand")
     sc.add_argument("--tier", choices=("experimental", "evolvable", "stable"), default="experimental")
+    sc.add_argument("--globs", action="append", default=None, help="B 轨按需触发文件 glob（可逗号分隔或重复传入）")
     sc.add_argument("--pattern", default=None)
     sc.add_argument("--seed-line", default=None)
     sc.add_argument("--seed-file", default="src/example.ts")
+    sc.add_argument("--path-glob", dest="path_globs", action="append", default=None, help="A 轨规则限定路径 glob（如 src/**/*.ts，可重复传入）")
     sc.add_argument("--approve-stable", action="store_true")
 
     args = parser.parse_args(argv)
@@ -395,9 +436,11 @@ def main(argv: list[str] | None = None) -> int:
                 description=args.desc,
                 scope=args.scope,
                 tier=args.tier,
+                globs=args.globs,
                 pattern=args.pattern,
                 seed_line=args.seed_line,
                 seed_file=args.seed_file,
+                path_globs=args.path_globs,
                 approve_stable=args.approve_stable,
             )
             OUTPUT.emit(OUTPUT.result("passed", "KIT_SUPPLEMENT_SCAFFOLDED", f"已生成 {data['track']} 轨脚手架: {data['slug']}", data), json_mode=args.json)

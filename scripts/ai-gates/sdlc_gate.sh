@@ -8,14 +8,31 @@
 #   - 齐 spec+plan+test-cases：追加 plan_validate（含追溯）+ trace_gate
 #
 # 用法：
-#   ./scripts/ai-gates/sdlc_gate.sh                 # 默认扫 .agents/noah-app/sdlc
+#   ./scripts/ai-gates/sdlc_gate.sh                 # 自动解析 .agents/<pack>/sdlc
 #   ./scripts/ai-gates/sdlc_gate.sh <sdlc_dir>      # 指定目录（测试/CI）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 G="$ROOT/scripts/ai-gates"
-SDLC_DIR="${1:-.agents/noah-app/sdlc}"
+if [ -n "${1:-}" ]; then
+  SDLC_DIR="$1"
+else
+  RESOLVER="$ROOT/scripts/ai-config/resolve_pack.py"
+  [[ -f "$RESOLVER" ]] || RESOLVER="$ROOT/.agents/kit/scripts/ai-config/resolve_pack.py"
+  PACK_REL=""
+  if [ -f "$RESOLVER" ]; then
+    PACK_REL="$(python3 -c 'import json, subprocess, sys
+p = subprocess.run([sys.executable, sys.argv[1]], capture_output=True, text=True)
+if p.returncode == 0:
+    print(json.loads(p.stdout).get("pack_rel", ""))' "$RESOLVER" 2>/dev/null || true)"
+  fi
+  if [ -z "$PACK_REL" ]; then
+    echo "[sdlc_gate] 未检测到项目包，跳过（工作流未采用）"
+    exit 0
+  fi
+  SDLC_DIR="$PACK_REL/sdlc"
+fi
 
 if [ ! -d "$SDLC_DIR" ]; then
   echo "[sdlc_gate] 无 SDLC 产物目录 $SDLC_DIR，跳过（工作流未采用）"

@@ -9,19 +9,38 @@
 #   ./scripts/ai-gates/quality_gate.sh --staged
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SELF_DIR="$(cd "$(dirname "$0")" && pwd)"
+SELF_PATH="$SELF_DIR/$(basename "$0")"
+SCRIPT_ROOT="$(cd "$SELF_DIR/../.." && pwd)"
+if [[ "$SCRIPT_ROOT" == */.agents/kit ]]; then
+  ROOT="${SCRIPT_ROOT%/.agents/kit}"
+  KIT_ROOT="$SCRIPT_ROOT"
+else
+  ROOT="$SCRIPT_ROOT"
+  KIT_ROOT="$ROOT"
+  [[ -d "$ROOT/.agents/kit" ]] && KIT_ROOT="$ROOT/.agents/kit"
+fi
 cd "$ROOT"
 
-if [[ "${1:-}" == "--json" ]]; then
-  shift
+JSON_MODE=0
+FORWARD_ARGS=()
+for arg in "$@"; do
+  if [[ "$arg" == "--json" ]]; then
+    JSON_MODE=1
+  else
+    FORWARD_ARGS+=("$arg")
+  fi
+done
+
+if [[ "$JSON_MODE" -eq 1 ]]; then
   LOG_FILE="$(mktemp)"
   trap 'find "$LOG_FILE" -depth -delete' EXIT
   set +e
-  "$0" "$@" >"$LOG_FILE" 2>&1
+  "$SELF_PATH" "${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"}" >"$LOG_FILE" 2>&1
   GATE_STATUS=$?
   set -e
-  OUTPUT="$ROOT/core/cli/output.py"
-  [[ -f "$OUTPUT" ]] || OUTPUT="$ROOT/.agents/kit/core/cli/output.py"
+  OUTPUT="$KIT_ROOT/core/cli/output.py"
+  [[ -f "$OUTPUT" ]] || OUTPUT="$ROOT/core/cli/output.py"
   python3 - "$GATE_STATUS" "$LOG_FILE" "$OUTPUT" <<'PY'
 import importlib.util
 import sys
@@ -64,7 +83,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-RESOLVE="$ROOT/.agents/kit/scripts/ai-config/resolve_pack.py"
+RESOLVE="$KIT_ROOT/scripts/ai-config/resolve_pack.py"
 if [[ ! -f "$RESOLVE" ]]; then
   RESOLVE="$ROOT/scripts/ai-config/resolve_pack.py"
 fi
@@ -77,12 +96,16 @@ echo "==> [quality_gate] constitution_scan"
 EVO_DIR="${PACK_PATH}/evolution"
 mkdir -p "$EVO_DIR"
 SCAN_ARGS+=(--json-out "$EVO_DIR/last-scan.json")
+CONSTITUTION_SCAN="$ROOT/scripts/ai-gates/constitution_scan.sh"
+[[ -f "$CONSTITUTION_SCAN" ]] || CONSTITUTION_SCAN="$KIT_ROOT/scripts/ai-gates/constitution_scan.sh"
 set +e
-bash "$ROOT/scripts/ai-gates/constitution_scan.sh" "${SCAN_ARGS[@]+"${SCAN_ARGS[@]}"}"
+bash "$CONSTITUTION_SCAN" "${SCAN_ARGS[@]+"${SCAN_ARGS[@]}"}"
 scan_code=$?
 set -e
-if [[ -f "$ROOT/scripts/ai-gates/evolve_propose.py" ]]; then
-  python3 "$ROOT/scripts/ai-gates/evolve_propose.py" archive-last --root "$ROOT" || true
+EVOLVE_PROPOSE="$ROOT/scripts/ai-gates/evolve_propose.py"
+[[ -f "$EVOLVE_PROPOSE" ]] || EVOLVE_PROPOSE="$KIT_ROOT/scripts/ai-gates/evolve_propose.py"
+if [[ -f "$EVOLVE_PROPOSE" ]]; then
+  python3 "$EVOLVE_PROPOSE" archive-last --root "$ROOT" || true
 fi
 if [[ "$scan_code" -ne 0 ]]; then
   echo "[quality_gate] constitution_scan 未通过（last-scan.json 已写入 $EVO_DIR）" >&2

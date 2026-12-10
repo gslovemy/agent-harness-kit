@@ -58,7 +58,25 @@ def parse_rule_source(text: str) -> tuple[dict[str, Any] | None, str]:
 
     meta: dict[str, Any] = {}
     current_list_key: str | None = None
+    block_key: str | None = None
+    block_style: str = ""
+    block_lines: list[str] = []
+
+    def _flush_block() -> None:
+        nonlocal block_key, block_style, block_lines
+        if block_key is not None:
+            sep = "\n" if block_style.startswith("|") else " "
+            meta[block_key] = sep.join(line.strip() for line in block_lines if line.strip()).strip()
+            block_key = None
+            block_style = ""
+            block_lines = []
+
     for raw in lines[1:end_idx]:
+        if block_key is not None:
+            if not raw.strip() or re.match(r"^\s+", raw):
+                block_lines.append(raw)
+                continue
+            _flush_block()
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         if current_list_key and re.match(r"^\s+-\s+(.*)$", raw):
@@ -73,6 +91,10 @@ def parse_rule_source(text: str) -> tuple[dict[str, Any] | None, str]:
         if not val:
             current_list_key = key
             meta[key] = []
+        elif val in {">", ">-", ">+", "|", "|-", "|+"}:
+            block_key = key
+            block_style = val
+            block_lines = []
         elif val.startswith("[") and val.endswith("]"):
             inner = val[1:-1].strip()
             meta[key] = (
@@ -84,6 +106,8 @@ def parse_rule_source(text: str) -> tuple[dict[str, Any] | None, str]:
             meta[key] = val.lower() == "true"
         else:
             meta[key] = val.strip("'\"")
+
+    _flush_block()
 
     body = "\n".join(lines[end_idx + 1 :]).lstrip("\n")
     return meta, body
