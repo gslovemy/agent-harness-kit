@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end tests for Agent Workflow Kit v0.5.0 portable framework:
+"""End-to-end tests for Agent Harness Kit v0.5.0 portable framework:
 - Four-runtime adapter compiler (Antigravity + Cursor + Claude Code + Codex)
 - Token budget & SSOT gate
 - One-command bootstrap (React+Vite+TS / Python repo auto-profiling)

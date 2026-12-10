@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/constitution-rules.schema.json",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/constitution-rules.schema.json",
   "title": "Kit Constitution Rules",
   "type": "object",
   "required": ["version", "file_glob", "allow_marker", "rules"],

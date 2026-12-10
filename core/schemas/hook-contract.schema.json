@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/hook-contract.schema.json",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/hook-contract.schema.json",
   "title": "Kit Tool Hook Contract",
   "type": "object",
   "required": ["contract_version", "input", "output", "failure_policy"],

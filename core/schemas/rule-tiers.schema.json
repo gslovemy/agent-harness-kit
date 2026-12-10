@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/rule-tiers.schema.json",
-  "title": "Agent Workflow Kit rule tiers",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/rule-tiers.schema.json",
+  "title": "Agent Harness Kit rule tiers",
   "type": "object",
   "required": ["version", "stable", "evolvable", "experimental"],
   "properties": {

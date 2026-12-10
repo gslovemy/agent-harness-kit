@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/pillars/metrics.schema.json",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/pillars/metrics.schema.json",
   "title": "Metrics",
   "description": "支柱二·评估与可观测 的过程度量 + Agent 信任评分产物（scripts/ai-gates/metrics.py 输出）。读取 project-pack 的 evolution/journal 归档 + last-scan.json（只读，绝不修改），按 rule.id 聚合命中分布，并给每条规则轨道一个可解释的信任评分雏形，喂支柱三·注意力经济学（风险档 × 信任档）。数据缺失时输出空结构、退出 0。",
   "type": "object",

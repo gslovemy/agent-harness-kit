@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/substrate/schemas/plan.schema.json",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/substrate/schemas/plan.schema.json",
   "title": "Plan",
   "description": "Planner 输出的实施计划。顶层 req_id 串起追溯主线；cards ≤ 5，每卡必带 acceptance_criteria / blast_radius / risk_tier。与 spec.schema.json、test-cases.schema.json 共用同一条追溯链。",
   "type": "object",

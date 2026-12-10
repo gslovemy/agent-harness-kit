@@ -99,7 +99,7 @@ jobs:
           BRANCH="$(python3 -c 'import json; d=json.load(open("/tmp/patrol-result.json")); print(d.get("data",{{}}).get("branch",""))')"
           if [[ -n "$BRANCH" ]]; then
             git push -u origin "$BRANCH"
-            gh pr create --head "$BRANCH" --title "chore(kit-patrol): periodic rule/skill health upgrade" --body "Automated by agent-workflow-kit patrol (all anti-degradation ratchets passed)."
+            gh pr create --head "$BRANCH" --title "chore(kit-patrol): periodic rule/skill health upgrade" --body "Automated by agent-harness-kit patrol (all anti-degradation ratchets passed)."
           fi
 """
 

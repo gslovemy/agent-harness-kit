@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键将 Agent Workflow Kit（及选定的通用 Skill / 扩展脚本 / 规则预设）安装或增量更新到任意目标项目。
+# 一键将 Agent Harness Kit（及选定的通用 Skill / 扩展脚本 / 规则预设）安装或增量更新到任意目标项目。
 #
 # 用法示例：
 #   # 1. 对新项目自动探测技术栈并一键初始化（默认安装核心 Skill + git-commit-pro + arch-de-entropy）
@@ -20,7 +20,7 @@ usage() {
   cat <<EOF
 用法: $(basename "$0") <目标项目路径> [选项]
 
-一键将 Agent Workflow Kit 安装或增量更新到其他仓库，并自动生成四端（Antigravity / Cursor / Claude Code / Codex）适配薄壳与 AGENTS.md 路由表。
+一键将 Agent Harness Kit 安装或增量更新到其他仓库，并自动生成四端（Antigravity / Cursor / Claude Code / Codex）适配薄壳与 AGENTS.md 路由表。
 
 选项:
   --id <project-id>        指定项目包 ID（默认取目标目录名；--update 时自动识别已有项目包）

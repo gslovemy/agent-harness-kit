@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pluggable periodic patrol & ratchet-guarded self-upgrade engine for Agent Workflow Kit.
+"""Pluggable periodic patrol & ratchet-guarded self-upgrade engine for Agent Harness Kit.
 
 Never modifies `main` directly and never auto-edits `stable` / `always_on` constitution rules.
 Supports manual invocation, GitHub Actions, macOS launchd (isolated worktree), and git post-merge hook.

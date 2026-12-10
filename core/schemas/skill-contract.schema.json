@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/skill-contract.schema.json",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/skill-contract.schema.json",
   "title": "Kit Skill Invocation and Result",
   "type": "object",
   "required": ["contract_version", "input", "output"],

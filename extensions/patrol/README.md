@@ -1,6 +1,6 @@
 # Patrol 可插拔周期性巡检与防劣化自升级扩展
 
-本扩展为 `agent-workflow-kit` 的**完全可选插件**（默认关闭，不启用零副作用，**不依赖 Antigravity 定时任务**）。
+本扩展为 `agent-harness-kit` 的**完全可选插件**（默认关闭，不启用零副作用，**不依赖 Antigravity 定时任务**）。
 
 ## 核心机制
 

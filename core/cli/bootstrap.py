@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command repository profiler & Agent Workflow Kit bootstrapper.
+"""One-command repository profiler & Agent Harness Kit bootstrapper.
 
 Usage:
   python3 core/cli/bootstrap.py --root /path/to/repo --auto
@@ -657,7 +657,7 @@ def bootstrap_repo(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="一键探测仓库画像并初始化或增量更新 Agent Workflow Kit 项目包与四端适配层")
+    parser = argparse.ArgumentParser(description="一键探测仓库画像并初始化或增量更新 Agent Harness Kit 项目包与四端适配层")
     parser.add_argument("--root", default=".", help="目标仓库根目录")
     parser.add_argument("--id", dest="project_id", default=None, help="项目包 ID（默认取目录名）")
     parser.add_argument("--auto", action="store_true", help="自动按仓库画像推荐规则包与扩展")

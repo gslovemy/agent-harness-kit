@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/cli-output.schema.json",
-  "title": "Agent Workflow Kit CLI output",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/cli-output.schema.json",
+  "title": "Agent Harness Kit CLI output",
   "type": "object",
   "required": ["protocol_version", "status", "code", "message", "data"],
   "properties": {

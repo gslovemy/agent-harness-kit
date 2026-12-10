@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gslovemy.github.io/agent-workflow-kit/project-meta.schema.json",
-  "title": "Agent Workflow Kit project.meta",
+  "$id": "https://gslovemy.github.io/agent-harness-kit/project-meta.schema.json",
+  "title": "Agent Harness Kit project.meta",
   "type": "object",
   "required": ["project", "adapters", "kit", "quality_gate"],
   "properties": {
