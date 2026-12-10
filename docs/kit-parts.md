@@ -105,6 +105,10 @@ Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；�
 | `bug-triage` | 用 `mode` 分流（triage/archive/verify…） | 修 bug 和「往工单贴评论」不能同一条路乱改代码 |
 | `qa-handoff` | 提测：Review → 真机走查 → 总 Gate | 「做完了」必须有证据阶段，不能用门禁绿代替验收 |
 | `evolve-gates` | 把可静态化问题晋升成规则 | 进化必须人确认，否则规则会被 prompt 冲坏 |
+| `git-commit-pro` | 提交前四检、洋葱分层提交与中文 Commit 模板 | 防止多层改动混提交与无验证证据的模糊 commit |
+| `arch-de-entropy` | 全仓/模块系统性架构降熵、归一与复杂度治理（显式触发，配 `/goal`） | 高权限多轮重构闭环须与日常流水线隔离防误触发 |
+| `ui-parity` | 高保真 UI/Canvas/3D 量化采集与双轨对拍（配 `ui-parity` 扩展） | 强制先采数再编码，避免凭肉眼估算样式与破坏视觉一致 |
+| `web-handoff` | 本地 ↔ 网页大模型打包接力与白名单落盘（配 `web-handoff` 扩展） | 把重文本首版编码与大头修复外包，本地严控路径白名单 |
 
 `feature-pipeline/references/` 里是 **模板**：`routing.template.md`、`project-map.template.md`。
 **为什么是 template**：分流表、模块地图每个产品不同，kit 不能写死 `lib/features/finance`。

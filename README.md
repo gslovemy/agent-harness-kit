@@ -59,7 +59,7 @@ kit/
 | `templates/` | Flutter / TypeScript / Python / generic 新项目模板 |
 | `docs/` | 方法论：零件说明书 kit-parts、Review 三层、risk_tier、进化、架构 |
 | `schemas/` | ScoutBrief / PlanSpec YAML 契约 |
-| `skills/` | 通用 skill 骨架（`feature-pipeline` / `bug-triage` / `qa-handoff` / `evolve-gates`） |
+| `skills/` | 通用 skill 骨架（`feature-pipeline` / `bug-triage` / `qa-handoff` / `evolve-gates` / `git-commit-pro` / `arch-de-entropy` / `ui-parity` / `web-handoff` / `kit-*`） |
 | `agents/` | 通用 subagent（scout / planner） |
 | `hooks/` | 可参数化 hook 模板 |
 | `constitution.rules.json.example` | 门禁规则 JSON 模板（项目包拷贝为 `constitution.rules.json`） |
@@ -78,10 +78,15 @@ git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
 # 详见 SUBMODULE.md
 ```
 
-## 新项目（v0.5 一键生成 & 自动补充）
+## 新项目（v0.5 一键生成 & 跨项目同步）
 
 ```bash
-# 1. 一键探测仓库画像、生成项目包 + AGENTS.md + 四端薄壳（Antigravity/Cursor/Claude/Codex）并过门禁自检
+# 0. 从本 Kit 仓一键安装或增量同步到任意其他仓库（推荐入口）
+./scripts/install_to_project.sh /path/to/my-app
+./scripts/install_to_project.sh /path/to/my-app --skills all --ext patrol,ui-parity,web-handoff
+./scripts/install_to_project.sh /path/to/old-app --update --skills git-commit-pro,arch-de-entropy
+
+# 1. 目标仓内：一键探测仓库画像、生成项目包 + AGENTS.md + 四端薄壳（Antigravity/Cursor/Claude/Codex）并过门禁自检
 python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 
 # 2. 一键扫描规范缺口、按 A(静态正则)/B(按需Rule)/C(薄壳Skill) 三轨补充并同步四端薄壳
