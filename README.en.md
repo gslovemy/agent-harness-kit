@@ -1,13 +1,41 @@
-# Agent Workflow Kit
+# Agent Harness Kit
 
 [简体中文](README.md) | **English**
 
-![Agent Workflow Kit](docs/images/01-hero-toolkit.jpg)
+![Agent Harness Kit](docs/images/00-x-cover-en.jpg)
 
-> **A Stack-Agnostic, Verifiable AI Engineering Workflow Skeleton** — completely decoupled from specific products or frontend/backend frameworks.
-> Whether your repository uses **Python (FastAPI / Django / Flask)**, **Go**, **Node.js / TypeScript (React / Vue / Next / Vite)**, or **Flutter**, you can adopt the same engineering system for rule governance, multi-runtime adapter compilation, deterministic quality gates, and anti-degradation patrol.
+> **A Stack-Agnostic, Verifiable AI Coding Harness Kit** — turning AI-assisted development from *prompt vibes* into **deterministic software engineering**.
+> Completely decoupled from specific products or frontend/backend frameworks. Whether your repository uses **Python (FastAPI / Django / Flask)**, **Go**, **Node.js / TypeScript (React / Vue / Next / Vite)**, or **Flutter**, you can adopt the same harness for rule governance, multi-runtime adapter compilation, deterministic quality gates, and anti-drift patrol.
 
-📖 **In-Depth Technical Guide (Chinese)**: [docs/agent-workflow-kit-guide.md](docs/agent-workflow-kit-guide.md)
+📖 **In-Depth Technical Guide**: [docs/agent-harness-kit-guide.en.md](docs/agent-harness-kit-guide.en.md)
+
+---
+
+## What Is This Repository?
+
+`agent-harness-kit` is an **open-source AI coding harness and deterministic governance layer** that installs directly into your existing code repositories.
+
+- **What it is NOT**: It is **not** a multi-agent runtime or orchestration SDK (like LangGraph / Dify / n8n), nor is it tied to any single LLM or framework.
+- **What it IS**: It is a **guardrail, single-source rule compiler, deterministic quality gate, and anti-drift flywheel** built for coding agents (**Cursor, Claude Code, Codex, Antigravity**). It turns engineering standards, architectural red lines, review lessons, and version memory into executable, verifiable, cross-repo assets.
+
+## Why Use It?
+
+Once teams bring AI coding agents into real production repositories, four failure modes quickly appear:
+
+1. **Multi-tool config drift**: Engineers mix Cursor, Claude Code, Codex, and Antigravity. Rules split across `.cursor/rules`, `.claude/`, and `CLAUDE.md` and silently diverge.
+2. **Context bloat & degrading accuracy**: Stuffing every guideline into always-on prompts burns token budgets, dilutes model attention, and causes agents to ignore critical constraints.
+3. **"Ask the AI to double-check" is not a gate**: Probabilistic self-review cannot block bad PRs in CI, produces inconsistent results, and cannot be regression-tested.
+4. **Silent rule rot**: The same mistakes keep recurring in code review, dead rules pile up forever, and newly edited Skills can quietly regress output quality.
+
+## What Benefits Does It Deliver?
+
+| Dimension | Ad-Hoc AI Coding | With `agent-harness-kit` |
+| :--- | :--- | :--- |
+| **Onboarding** | Days of manual prompt/rule copy-pasting per repo | **5-minute bootstrap**: ~0.5s stdlib CLI zero-token setup + `kit-supplement` AI deep read of Git fix hotspots |
+| **Multi-IDE Sync** | Hand-editing `.cursor/` and `.claude/` separately | **Single Source → Four Thin Adapters**: maintain `.agents/<project-id>/` only; CI checks enforce zero drift |
+| **Context & Tokens** | Always-on bloated prompts; slow & noisy sessions | **On-demand loading + hard caps**: path-scoped Rules, `≤ 4 KB` thin-shell Skills, and `token_budget_gate` |
+| **Quality & Safety** | Non-deterministic reviews; noisy scans on legacy code | **Deterministic "courtroom" gates**: diff `+`-line regex gates (zero legacy noise) + read-only `Scout → Plan` (L0–L3 risk tiers) |
+| **Long-Term Compounding** | Repeated bugs; rules decay over months | **Anti-drift flywheel**: promote recurring review issues (`C → A`) into benchmarked gates, protected by `patrol` ratchets & dead-rule `demote` |
 
 ---
 
@@ -44,7 +72,7 @@ Target repository layout after adoption:
 Internal modular layout of this repository (machine-readable spec in [`kit.layout.json`](kit.layout.json)):
 
 ```text
-agent-workflow-kit/
+agent-harness-kit/
 ├── core/                       # Stable protocols: JSON Schemas, contracts, and stdlib Python CLIs
 ├── extensions/                 # Pluggable extensions: patrol / sdlc-trace / evolution / benchmarks / metrics / review-orchestration / web-handoff / ui-parity (frontend-only, opt-in)
 ├── templates/                  # Language & pack templates: generic / Python / TypeScript / Flutter / packs/{universal,frontend-ts}
@@ -70,10 +98,10 @@ agent-workflow-kit/
 ./scripts/install_to_project.sh /path/to/your-project --update
 ```
 
-Or mount `.agents/kit` as a Git submodule (see [`SUBMODULE.md`](SUBMODULE.md)):
+Or mount `.agents/kit` as a Git submodule (see [`SUBMODULE.en.md`](SUBMODULE.en.md)):
 
 ```bash
-git submodule add https://github.com/gslovemy/agent-workflow-kit.git .agents/kit
+git submodule add https://github.com/gslovemy/agent-harness-kit.git .agents/kit
 python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 ```
 
@@ -123,14 +151,14 @@ python3 .agents/kit/extensions/patrol/patrol.py enable --root . --driver github-
 
 | Document | Topic |
 | :--- | :--- |
-| [docs/agent-workflow-kit-guide.md](docs/agent-workflow-kit-guide.md) | Comprehensive Guide with Hand-Drawn Illustrations (ZH) |
-| [docs/architecture.md](docs/architecture.md) | Three-Layer Architecture & Data Flow |
-| [docs/kit-parts.md](docs/kit-parts.md) | Component Breakdown & Design Rationale |
-| [docs/review-layers.md](docs/review-layers.md) | Three-Layer Review (A/B/C) & `C → A` Flywheel |
-| [docs/evolution.md](docs/evolution.md) | Bounded Self-Evolution & Dead-Rule Retirement |
-| [docs/version-memory.md](docs/version-memory.md) | Version Memory, ADRs & Sliced Context Recall |
-| [docs/portability.md](docs/portability.md) | Cross-Language Portability Guidelines |
-| [core/README.md](core/README.md) & [extensions/README.md](extensions/README.md) | Stable Core Contracts & Pluggable Extensions |
+| [docs/agent-harness-kit-guide.en.md](docs/agent-harness-kit-guide.en.md) | Comprehensive Guide with Hand-Drawn Illustrations |
+| [docs/architecture.en.md](docs/architecture.en.md) | Three-Layer Architecture & Data Flow |
+| [docs/kit-parts.en.md](docs/kit-parts.en.md) | Component Breakdown & Design Rationale |
+| [docs/review-layers.en.md](docs/review-layers.en.md) | Three-Layer Review (A/B/C) & `C → A` Flywheel |
+| [docs/evolution.en.md](docs/evolution.en.md) | Bounded Self-Evolution & Dead-Rule Retirement |
+| [docs/version-memory.en.md](docs/version-memory.en.md) | Version Memory, ADRs & Sliced Context Recall |
+| [docs/portability.en.md](docs/portability.en.md) | Cross-Language Portability Guidelines |
+| [core/README.en.md](core/README.en.md) & [extensions/README.en.md](extensions/README.en.md) | Stable Core Contracts & Pluggable Extensions |
 
 ---
 

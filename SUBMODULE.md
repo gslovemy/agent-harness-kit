@@ -1,6 +1,6 @@
 # 将 Kit 作为独立仓库 / Submodule 使用
 
-独立仓：**https://github.com/gslovemy/agent-workflow-kit**（SSH：`git@github.com:gslovemy/agent-workflow-kit.git`）
+独立仓：**https://github.com/gslovemy/agent-harness-kit**（SSH：`git@github.com:gslovemy/agent-harness-kit.git`）
 
 本 monorepo 仍保留一份 `.agents/kit/` 便于对照；**其它项目请用 submodule，不要复制整份 noah-app**。
 
@@ -10,15 +10,15 @@
 
 ```bash
 ./scripts/ai-config/export_kit.sh
-# → ../agent-workflow-kit-<version>-<date>.tar.gz
+# → ../agent-harness-kit-<version>-<date>.tar.gz
 ```
 
 目标仓库：
 
 ```bash
 mkdir -p .agents
-tar -xzf agent-workflow-kit-*.tar.gz -C /tmp
-cp -R /tmp/agent-workflow-kit/kit .agents/kit
+tar -xzf agent-harness-kit-*.tar.gz -C /tmp
+cp -R /tmp/agent-harness-kit/kit .agents/kit
 .agents/kit/scripts/install_into_repo.sh
 ./scripts/ai-config/init_project_pack.sh my-app
 ```
@@ -29,7 +29,7 @@ cp -R /tmp/agent-workflow-kit/kit .agents/kit
 
 ```bash
 mkdir -p .agents
-git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
+git submodule add git@github.com:gslovemy/agent-harness-kit.git .agents/kit
 git submodule update --init --recursive
 .agents/kit/scripts/install_into_repo.sh
 ./scripts/ai-config/init_project_pack.sh <project-id>

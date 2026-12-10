@@ -1,6 +1,6 @@
 # Kit 各部分：作用、机制、设计原因
 
-Kit（`.agents/kit/`，独立仓 [agent-workflow-kit](https://github.com/gslovemy/agent-workflow-kit)）是 **与业务无关的 AI 工程骨架**。
+Kit（`.agents/kit/`，独立仓 [agent-harness-kit](https://github.com/gslovemy/agent-harness-kit)）是 **与业务无关的 AI 工程骨架**。
 业务规则、资金、真机 UDID、Swagger URL **不放这里**，放 `.agents/<project-id>/`。
 
 人读总览也可看业务仓 [doc/ai-engineering-quickstart.md](../../../doc/ai-engineering-quickstart.md) 中「Kit 框架拆解」。
@@ -225,5 +225,5 @@ Kit **不**直接被 Cursor 链到 `.cursor/skills`（避免和项目包两套 S
 
 1. bump `VERSION`
 2. 业务仓 `project.meta.yaml` 的 `kit.version` 对齐
-3. 推独立仓 `agent-workflow-kit`（框架变更不要只留在业务仓 vendor）
+3. 推独立仓 `agent-harness-kit`（框架变更不要只留在业务仓 vendor）
 4. `run_benchmarks` + `check_ai_consistency`

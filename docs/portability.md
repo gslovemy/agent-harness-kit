@@ -21,7 +21,7 @@
 
 ```bash
 # 1. 接入 kit（submodule 或 tarball，见 SUBMODULE.md）
-git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
+git submodule add git@github.com:gslovemy/agent-harness-kit.git .agents/kit
 
 # 2. 安装通用脚本到本仓 scripts/
 .agents/kit/scripts/install_into_repo.sh

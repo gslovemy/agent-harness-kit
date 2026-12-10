@@ -1,8 +1,10 @@
-# Agent Workflow Kit 深度解析：一键安装、按需加载、法庭裁决与防劣化飞轮
+# Agent Harness Kit 深度解析：一键安装、按需加载、法庭裁决与防劣化飞轮
 
-![Agent Workflow Kit 通用 AI 工程工具箱（手绘卡通铅笔画）](images/01-hero-toolkit.jpg)
+![Agent Harness Kit 通用 AI 工程工具箱（手绘卡通铅笔画）](images/01-hero-toolkit.jpg)
 
-> **核心定位**：`agent-workflow-kit` 是一套**与具体业务、前后端技术栈完全解耦**的通用 AI 工程工作流骨架。无论你的仓库是 Python（FastAPI/Django/Flask）、Go、Node.js/TypeScript（React/Vue/Next/Vite），还是 Flutter 移动应用，它都能把 AI 辅助研发从“玄学提示词”拉回**确定性软件工程**的轨道。
+> **核心定位**：`agent-harness-kit` 是一套**与具体业务、前后端技术栈完全解耦**的通用 AI 编程驾驭工程底座（Harness Engineering Kit）。无论你的仓库是 Python（FastAPI/Django/Flask）、Go、Node.js/TypeScript（React/Vue/Next/Vite），还是 Flutter 移动应用，它都能把 AI 辅助研发从“玄学提示词”拉回**确定性软件工程**的轨道。
+>
+> ⭐ **GitHub 开源仓库**：[https://github.com/gslovemy/agent-harness-kit](https://github.com/gslovemy/agent-harness-kit) —— 如果这套工程实践对你有启发，欢迎点个 **Star** 收藏支持，也欢迎提 Issue / PR 一起共建！
 
 如果用五个关键词概括它的核心工程哲学，那就是：
 
@@ -14,7 +16,15 @@
 
 ---
 
-## 一、为什么需要一套独立、可裁决的 AI 工程骨架？
+## 一、这个仓库是干什么的？为什么用它？能带来什么收益？
+
+### 1.1 这个仓库是干什么的？
+
+`agent-harness-kit` 是一套可以直接装进任意业务仓库的 **AI 编程驾驭与工程治理套件（Agent Harness）**。
+
+需要特别区分的是：**它不是另一个多 Agent 运行时编排框架**（如 LangGraph、Dify、n8n），也不是绑定某个具体业务的提示词合集。它的本质是给 **Cursor、Claude Code、Codex、Antigravity** 等 AI 编程助手套上一套**可验证、可演进的工程骨架**：把规范真源、四端适配器、Token 预算红线、确定性静态门禁、只读侦察规划以及防劣化巡检打包成零依赖工具链，让 AI 在确定性的轨道上写代码。
+
+### 1.2 为什么需要用它？
 
 当团队把 Cursor、Claude Code、Codex、Antigravity 等 AI 助手接入真实研发后，往往会遇到四个顽疾：
 
@@ -23,13 +33,23 @@
 3. **没有“法庭裁决”机制**：把门禁寄托在“让 AI 再检查一遍”，每次结果都不一样，既无法进 CI，也无法做回归评测。
 4. **上下文腐化与规则退化**：Rules 和 Skills 只增不减，Token 越吃越多，旧规则变成“死规则”，甚至新改的 Skill 反而让输出质量倒退。
 
+### 1.3 引入后能带来什么收益？
+
+| 收益维度 | 没有 Harness 之前的常见困境 | 引入 `agent-harness-kit` 后的实际收益 |
+| :--- | :--- | :--- |
+| **极速冷启动** | 每个新仓库从零手工拼规则，费时费力 | **5 分钟一键落地**：0.5 秒纯标准库 CLI 零 Token 铺底 + `kit-supplement` 沿 Git 修复热点精准补齐业务规范 |
+| **多工具零漂移** | Cursor / Claude Code / Codex 配置各写各的 | **一份真源驱动四端**：团队只维护 `.agents/<project-id>/`，脚本编译同步并由 CI 拦截手改分裂 |
+| **省 Token、稳注意力** | 常驻提示词越堆越胖，AI 健忘且费用高 | **严格按需加载**：路径触发 Rule + `≤ 4 KB` 薄壳 Skill + `token_budget_gate` 守住预算红线 |
+| **确定性拦错零误伤** | 靠模型自觉审查，老代码报警满屏、新 Bug 照漏 | **增量“法庭裁决”**：A 层静态正则**只扫 Diff `+` 行**零误伤存量；编码前只读 `Scout → Plan` 按 L0～L3 风险提前刹车 |
+| **越用越稳的复利** | 同类 Bug 在 Review 中反复出现，规则越堆越烂 | **防劣化自进化闭环**：Review 高频问题经 `C → A` 固化为带 Benchmark 的硬门禁，配合 `patrol` 盲测回滚与死规则 `demote` 退役 |
+
 ---
 
 ## 二、总体架构：三层分离与“单真源驱动四端薄壳”
 
 ![三层架构与四端薄壳适配器示意图（手绘卡通铅笔画）](images/02-three-layer-architecture.jpg)
 
-在接入 `agent-workflow-kit` 后，任意前后端仓库都会拆成清晰的**三层结构**：
+在接入 `agent-harness-kit` 后，任意前后端仓库都会拆成清晰的**三层结构**：
 
 | 层级 | 路径 | 职责边界 | 维护方式 |
 | :--- | :--- | :--- | :--- |
@@ -49,7 +69,7 @@
 
 ### 模块 1：一键安装与技术栈自适应画像（`install_to_project.sh` + `bootstrap.py`）
 
-传统规范框架最大的阻力在于“冷启动配置太重”。`agent-workflow-kit` 通过**两步式一键安装**消除了手工配置成本：
+传统规范框架最大的阻力在于“冷启动配置太重”。`agent-harness-kit` 通过**两步式一键安装**消除了手工配置成本：
 
 1. **骨架接入（`install_to_project.sh`）**：一键把 Kit 引入目标业务仓库，并建立标准 `.agents/` 目录骨架。
 2. **自动画像初始化（`core/cli/bootstrap.py`）**：仅依赖 Python 标准库自动扫描仓库特征：
@@ -89,7 +109,7 @@
 
 ![三轨治理与确定性门禁流水线（手绘卡通铅笔画）](images/03-three-track-gates.jpg)
 
-`agent-workflow-kit` 坚信一个原则：**LLM 不替代可静态判定的规则，一切可裁决的规范必须交给确定性程序“当庭宣判”**。
+`agent-harness-kit` 坚信一个原则：**LLM 不替代可静态判定的规则，一切可裁决的规范必须交给确定性程序“当庭宣判”**。
 
 #### 4.1 审查三层（`docs/review-layers.md`）
 
@@ -213,7 +233,7 @@ AI 写代码跑偏，往往不是因为模型不够聪明，而是**“该想起
 
 ```bash
 # 1. 一键安装骨架并初始化当前项目（自动探测技术栈与修复热点）
-./install_to_project.sh /path/to/your-project
+./scripts/install_to_project.sh /path/to/your-project
 cd /path/to/your-project
 python3 .agents/kit/core/cli/bootstrap.py --root .
 
@@ -238,9 +258,16 @@ python3 scripts/ai-gates/evolve_propose.py summarize
 
 ## 五、结语
 
-`agent-workflow-kit` 的本质，是用**工程制度**代替**个人记忆与模型运气**：
+`agent-harness-kit` 的本质，是用**工程制度**代替**个人记忆与模型运气**：
 
 - 用**一键安装**降低团队落地门槛，且彻底不限前后端技术栈；
 - 用**按需加载**与 **≤ 4KB 薄壳 Skill** 保持模型头脑清醒；
 - 用**法庭裁决**（A/B/C 三层门禁 + 只读 Scout/Plan）在错误合入前亮出红牌；
 - 用**飞轮进化**与 **Patrol 防劣化硬棘轮**，让整个研发体系在每一次迭代中只进不退。
+
+---
+
+### ⭐ 获取项目 & 欢迎 Star
+
+- **GitHub 仓库**：[https://github.com/gslovemy/agent-harness-kit](https://github.com/gslovemy/agent-harness-kit)
+- 如果这篇文章或这套 AI 编程驾驭工程底座对你的团队有帮助，**欢迎顺手点一个 Star ⭐** 支持开源持续迭代；也欢迎在 GitHub Issue / Discussions 中分享你在 Cursor、Claude Code、Codex 或 Antigravity 落地中的真实场景与建议！

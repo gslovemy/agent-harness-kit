@@ -1,13 +1,41 @@
-# Agent Workflow Kit
+# Agent Harness Kit
 
 **简体中文** | [English](README.en.md)
 
-![Agent Workflow Kit](docs/images/01-hero-toolkit.jpg)
+![Agent Harness Kit](docs/images/00-x-cover.jpg)
 
-> **跨技术栈、可验证的 AI 工程工作流骨架**——一套与具体业务、前后端语言完全解耦的开源 AI 研发底座。
-> 无论你的仓库是 **Python（FastAPI / Django / Flask）**、**Go**、**Node.js / TypeScript（React / Vue / Next / Vite）**，还是 **Flutter**，都可以通过同一套机制完成规范沉淀、四端统一适配、确定性质量门禁与防劣化巡检。
+> **跨技术栈、可验证的 AI 编程驾驭工程套件（Harness Engineering Kit）**——把 AI 辅助研发从“玄学提示词（Prompt Vibes）”拉回**确定性软件工程**。
+> 与具体业务及前后端语言完全解耦，无论你的仓库是 **Python（FastAPI / Django / Flask）**、**Go**、**Node.js / TypeScript（React / Vue / Next / Vite）**，还是 **Flutter**，都可以通过同一套机制完成规范沉淀、四端统一适配、确定性质量门禁与防劣化巡检。
 
-📖 **深度技术解析**：[《Agent Workflow Kit 深度解析：一键安装、按需加载、法庭裁决与防劣化飞轮》](docs/agent-workflow-kit-guide.md)
+📖 **深度技术解析**：[《Agent Harness Kit 深度解析：一键安装、按需加载、法庭裁决与防劣化飞轮》](docs/agent-harness-kit-guide.md)
+
+---
+
+## 这个仓库是干什么的？
+
+`agent-harness-kit` 是一套直接装进你现有代码仓库的 **AI 编程工程治理与确定性约束底座（Agent Harness）**。
+
+- **它不是什么**：它**不是**多 Agent 运行时编排框架（如 LangGraph / Dify / n8n），也不绑定任何特定大模型或业务代码。
+- **它是什么**：它是面向 **Cursor、Claude Code、Codex、Antigravity** 等 AI 编程助手的「**研发护栏 + 单真源规则编译器 + 确定性质量门禁 + 防劣化自进化闭环**」，把团队的工程纪律、架构红线、历史踩坑经验与版本决策沉淀为**可执行、可校验、可跨仓复用**的代码资产。
+
+## 为什么用它？
+
+当团队把 AI 编程助手真正接入生产级仓库时，往往很快会撞上四个顽疾：
+
+1. **多端配置各自漂移**：成员混用 Cursor / Claude Code / Codex / Antigravity，规则散落在 `.cursor/rules`、`.claude/`、`CLAUDE.md` 各个角落，改一处漏三处。
+2. **提示词越堆越长，AI 越变越笨**：把所有规范一股脑塞进常驻上下文，Token 预算被迅速吃光，模型注意力被稀释，开始频繁忘规则、乱改代码。
+3. **靠“让 AI 再检查一遍”守不住底线**：口头约束每次结果都不一样，既无法进 CI 确定性阻断违规合入，也无法做回归测试。
+4. **规范只增不减，越用越腐烂**：同样的低级错误在 Code Review 里反复重演；过时的死规则没人清理，新改的 Skill 甚至让输出质量暗中倒退。
+
+## 能带来什么收益？
+
+| 维度 | 传统 AI 研发协作 | 接入 `agent-harness-kit` 后 |
+| :--- | :--- | :--- |
+| **冷启动接入** | 手工拼凑各端规则，耗时数天且难跨仓复用 | **5 分钟一键接入**：0.5 秒纯标准库 CLI 零 Token 铺底 + `kit-supplement` 按 Git 热点补齐业务规范 |
+| **多端协同** | `.cursor/`、`.claude/` 各自手改，持续漂移 | **单真源驱动四端薄壳**：只维护 `.agents/<project-id>/`，脚本统一编译并由 CI 校验零漂移 |
+| **上下文与 Token** | 全量常驻提示词，上下文膨胀、响应变慢 | **按需加载 + 体积硬红线**：路径触发 Rule + `≤ 4 KB` 薄壳 Skill + `token_budget_gate` 死守预算 |
+| **质量与风控** | 依赖模型自觉，无法量化拦截、易误伤老代码 | **确定性“法庭裁决”**：静态正则仅扫 Diff `+` 行零误伤存量，只读 `Scout → Plan` 按 L0～L3 风险提前刹车 |
+| **长期演进** | 踩过的坑反复犯，规则越堆越烂 | **只进不退的防劣化飞轮**：Review 高频问题经 `C → A` 沉淀为带 Benchmark 的门禁，配合 `patrol` 盲测回滚与死规则退役 |
 
 ---
 
@@ -42,7 +70,7 @@
 Kit 仓库自身的模块化结构（详见 [`kit.layout.json`](kit.layout.json)）：
 
 ```text
-agent-workflow-kit/
+agent-harness-kit/
 ├── core/                       # 稳定基础协议：JSON Schema、跨工具契约与零依赖 Python CLI
 ├── extensions/                 # 可插拔扩展：patrol / sdlc-trace / evolution / benchmarks / metrics / review-orchestration / web-handoff / ui-parity(仅前端按需)
 ├── templates/                  # 多语言与预设包模板：generic / Python / TypeScript / Flutter / packs/{universal,frontend-ts}
@@ -71,7 +99,7 @@ agent-workflow-kit/
 也可以通过 Git Submodule 引入 `.agents/kit`（详见 [`SUBMODULE.md`](SUBMODULE.md)）：
 
 ```bash
-git submodule add https://github.com/gslovemy/agent-workflow-kit.git .agents/kit
+git submodule add https://github.com/gslovemy/agent-harness-kit.git .agents/kit
 python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 ```
 
@@ -121,7 +149,7 @@ python3 .agents/kit/extensions/patrol/patrol.py enable --root . --driver github-
 
 | 文档 | 说明 |
 | :--- | :--- |
-| [docs/agent-workflow-kit-guide.md](docs/agent-workflow-kit-guide.md) | 跨技术栈深度解析文章（含手绘架构与流程配图） |
+| [docs/agent-harness-kit-guide.md](docs/agent-harness-kit-guide.md) | 跨技术栈深度解析文章（含手绘架构与流程配图） |
 | [docs/architecture.md](docs/architecture.md) | 三层分离架构、职责边界与数据流 |
 | [docs/kit-parts.md](docs/kit-parts.md) | Kit 各目录零件说明书 |
 | [docs/review-layers.md](docs/review-layers.md) | 审查三层（A / B / C）与 `C → A` 强飞轮 |
