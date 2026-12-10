@@ -269,6 +269,256 @@ class V05PortableFrameworkTests(unittest.TestCase):
             self.assertFalse(ev["accepted"])
             self.assertTrue(ev["regressions"])
 
+    def test_one_click_install_to_project_and_incremental_update(self) -> None:
+        install_script = KIT / "scripts/install_to_project.sh"
+        self.assertTrue(install_script.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "other-fe-app"
+            root.mkdir()
+            (root / "package.json").write_text(
+                json.dumps(
+                    {
+                        "name": "other-fe-app",
+                        "scripts": {"dev": "vite", "build": "vite build", "test": "vitest run"},
+                        "dependencies": {"react": "^19.0.0"},
+                        "devDependencies": {"vite": "^6.0.0"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+
+            # 1. 一键全量安装全部通用 Skill 与扩展脚本
+            res = _run(
+                [
+                    "bash",
+                    str(install_script),
+                    str(root),
+                    "--skills",
+                    "all",
+                    "--ext",
+                    "patrol,ui-parity,web-handoff",
+                    "--json",
+                ]
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertEqual(payload["code"], "KIT_BOOTSTRAP_OK")
+            for sk in ("git-commit-pro", "arch-de-entropy", "ui-parity", "web-handoff", "kit-patrol"):
+                self.assertTrue((root / ".agents/other-fe-app/skills" / sk / "SKILL.md").is_file(), sk)
+                self.assertIn(sk, (root / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertTrue((root / "scripts/parity/diff-pixels.mjs").is_file())
+            self.assertTrue((root / "scripts/parity/capture-template.mjs").is_file())
+            self.assertTrue((root / "scripts/handoff/pack-for-web.mjs").is_file())
+            self.assertTrue((root / "scripts/handoff/apply-handoff.mjs").is_file())
+            self.assertTrue((root / "scripts/dev_worktree.sh").is_file())
+
+            # 2. 老项目追加自定义 Rule/Skill 与 AGENTS 自定义段落后，--update 必须保留用户资产
+            custom_rule = root / ".agents/other-fe-app/rules/custom-domain.md"
+            custom_rule.write_text(
+                "---\nscope: on_demand\ndescription: \"自定义业务约束\"\n---\n\n# 自定义\n",
+                encoding="utf-8",
+            )
+            custom_skill = root / ".agents/other-fe-app/skills/my-biz/SKILL.md"
+            custom_skill.parent.mkdir(parents=True, exist_ok=True)
+            custom_skill.write_text(
+                "---\nname: my-biz\ndescription: \"自定义业务 Skill\"\n---\n\n# Biz\n",
+                encoding="utf-8",
+            )
+            agents_path = root / "AGENTS.md"
+            agents_path.write_text(
+                agents_path.read_text(encoding="utf-8") + "\n## 自定义章节\n- 必须保留这段说明。\n",
+                encoding="utf-8",
+            )
+
+            upd = _run(["bash", str(install_script), str(root), "--update", "--json"])
+            self.assertEqual(upd.returncode, 0, upd.stdout + upd.stderr)
+            upd_payload = json.loads(upd.stdout)
+            self.assertIn("ui-parity", upd_payload["data"]["enabled_extensions"])
+            self.assertIn("web-handoff", upd_payload["data"]["enabled_extensions"])
+            self.assertIn("ui-parity", upd_payload["data"]["installed_skills"])
+            self.assertIn("enabled_extensions: \"patrol,ui-parity,web-handoff\"", (root / ".agents/other-fe-app/project.meta.yaml").read_text(encoding="utf-8"))
+            self.assertTrue(custom_rule.is_file())
+            self.assertTrue(custom_skill.is_file())
+            agents_after = agents_path.read_text(encoding="utf-8")
+            self.assertIn("必须保留这段说明", agents_after)
+            self.assertIn("my-biz", agents_after)
+            self.assertIn("custom-domain.md", agents_after)
+
+            # 3. 验证参数化后的 web-handoff 脚本在通用目录结构下可用（含 ./ 前缀、合法文件名含 ..、拦截越界与路径穿越）
+            if shutil_which := __import__("shutil").which("node"):
+                doc_dir = root / "docs/checkout"
+                src_dir = root / "src/checkout"
+                doc_dir.mkdir(parents=True, exist_ok=True)
+                src_dir.mkdir(parents=True, exist_ok=True)
+                (doc_dir / "spec.md").write_text("# Checkout Spec\n", encoding="utf-8")
+                pack_res = _run(
+                    [
+                        shutil_which,
+                        str(root / "scripts/handoff/pack-for-web.mjs"),
+                        "--scope",
+                        "checkout",
+                        "--src",
+                        "src/checkout",
+                        "--doc",
+                        "docs/checkout",
+                        "--allow",
+                        "src/checkout/,docs/checkout/",
+                    ],
+                    cwd=root,
+                )
+                self.assertEqual(pack_res.returncode, 0, pack_res.stdout + pack_res.stderr)
+                self.assertTrue((root / "tmp/handoff/checkout/00_prompt.md").is_file())
+
+                resp_ok = root / "tmp/resp_ok.md"
+                resp_ok.write_text(
+                    "=== FILE: src/checkout/foo..bar.ts ===\nexport const ok = true;\n=== END FILE ===\n",
+                    encoding="utf-8",
+                )
+                apply_ok = _run(
+                    [
+                        shutil_which,
+                        str(root / "scripts/handoff/apply-handoff.mjs"),
+                        "--input",
+                        str(resp_ok),
+                        "--allow",
+                        "./src/checkout/,./docs/checkout/",
+                    ],
+                    cwd=root,
+                )
+                self.assertEqual(apply_ok.returncode, 0, apply_ok.stdout + apply_ok.stderr)
+                self.assertTrue((src_dir / "foo..bar.ts").is_file())
+
+                resp_bad = root / "tmp/resp_bad.md"
+                resp_bad.write_text(
+                    "=== FILE: src/checkout/../../evil.ts ===\n// traversal\n=== END FILE ===\n",
+                    encoding="utf-8",
+                )
+                apply_bad = _run(
+                    [
+                        shutil_which,
+                        str(root / "scripts/handoff/apply-handoff.mjs"),
+                        "--input",
+                        str(resp_bad),
+                        "--allow",
+                        "./src/checkout/,./docs/checkout/",
+                    ],
+                    cwd=root,
+                )
+                self.assertEqual(apply_bad.returncode, 2)
+
+    def test_newbie_regressions_six_fixes(self) -> None:
+        """覆盖 5 轮盲测暴露的 6 项核心修复，防止回退。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "ts-app"
+            root.mkdir()
+            _init_git(root)
+            (root / "package.json").write_text(
+                json.dumps(
+                    {
+                        "name": "ts-app",
+                        "dependencies": {"react": "^19.0.0", "three": "^0.180.0"},
+                        "devDependencies": {"vite": "^6.0.0", "typescript": "^5.8.0"},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "src").mkdir()
+            (root / "src/app.ts").write_text("export const ok = 1;\n", encoding="utf-8")
+            (root / "doc").mkdir()
+            (root / "doc/notes.md").write_text("# notes\n", encoding="utf-8")
+            _run(["git", "add", "-A"], cwd=root)
+            _run(["git", "commit", "-m", "chore: init"], cwd=root)
+            # 构造 doc/ 下的 3 次 fix 提交，验证 scan 不再把 doc/ 当成代码热点噪声
+            for idx in range(3):
+                (root / "doc/notes.md").write_text(f"# notes {idx}\n", encoding="utf-8")
+                _run(["git", "add", "-A"], cwd=root)
+                _run(["git", "commit", "-m", f"fix(doc): update {idx}"], cwd=root)
+
+            boot = _run([sys.executable, str(BOOTSTRAP), "--root", str(root), "--auto", "--json"])
+            self.assertEqual(boot.returncode, 0, boot.stdout + boot.stderr)
+
+            # 1. 多行 YAML description: >- 不再渲染为字面量 ">-"
+            agents_text = (root / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertNotIn("| >- |", agents_text)
+
+            # 2. JS/TS 项目默认 example-no-console 限定在 src/**，不误杀 scripts/ CLI 的 console.log
+            const_cfg = json.loads((root / ".agents/ts-app/constitution.rules.json").read_text(encoding="utf-8"))
+            ex_rule = next(r for r in const_cfg["rules"] if r["id"] == "example-no-console")
+            self.assertIn("src/**/*.ts", ex_rule["path_globs"])
+
+            # 3. 嵌套路径 .agents/kit/scripts/ai-gates/quality_gate.sh 与 run_benchmarks.sh 均直接通过，且支持 --json 在末尾
+            qg = _run(
+                ["bash", str(root / ".agents/kit/scripts/ai-gates/quality_gate.sh"), "--skip-analyze", "--json"],
+                cwd=root,
+            )
+            self.assertEqual(qg.returncode, 0, qg.stdout + qg.stderr)
+            self.assertEqual(json.loads(qg.stdout)["code"], "KIT_QUALITY_GATE_OK")
+
+            bm = _run(["bash", str(root / ".agents/kit/scripts/ai-gates/run_benchmarks.sh")], cwd=root)
+            self.assertEqual(bm.returncode, 0, bm.stdout + bm.stderr)
+
+            # 4. scan 过滤 doc/ 与 .agents/ 噪声热点
+            scan = _run([sys.executable, str(root / ".agents/kit/core/cli/supplement.py"), "scan", "--root", str(root), "--json"])
+            self.assertEqual(scan.returncode, 0, scan.stdout + scan.stderr)
+            gap_ids = [g["suggested_id"] for g in json.loads(scan.stdout)["data"]["gaps"]]
+            self.assertFalse(any("doc" in gid or "agents" in gid for gid in gap_ids), gap_ids)
+
+            # 5. Track A scaffold --json 严格单条合法 JSON（无 stdout 污染），且支持 --path-glob 与 next_steps
+            sc_a = _run(
+                [
+                    sys.executable,
+                    str(root / ".agents/kit/core/cli/supplement.py"),
+                    "scaffold",
+                    "--root",
+                    str(root),
+                    "--track",
+                    "A",
+                    "--id",
+                    "no-ts-ignore",
+                    "--desc",
+                    "禁止新增 @ts-ignore",
+                    "--pattern",
+                    "@ts-ignore",
+                    "--seed-line",
+                    "// @ts-ignore",
+                    "--seed-file",
+                    "src/app.ts",
+                    "--path-glob",
+                    "src/**/*.ts",
+                    "--json",
+                ]
+            )
+            self.assertEqual(sc_a.returncode, 0, sc_a.stdout + sc_a.stderr)
+            sc_a_payload = json.loads(sc_a.stdout)
+            self.assertEqual(sc_a_payload["code"], "KIT_SUPPLEMENT_SCAFFOLDED")
+            self.assertTrue(sc_a_payload["data"].get("next_steps"))
+            cand = json.loads((root / ".agents/ts-app/evolution/candidates/no-ts-ignore.json").read_text(encoding="utf-8"))
+            self.assertEqual(cand["path_globs"], ["src/**/*.ts"])
+
+            # 6. Track B scaffold 支持 --globs 自动写入 frontmatter
+            sc_b = _run(
+                [
+                    sys.executable,
+                    str(root / ".agents/kit/core/cli/supplement.py"),
+                    "scaffold",
+                    "--root",
+                    str(root),
+                    "--track",
+                    "B",
+                    "--id",
+                    "guard-src-core",
+                    "--desc",
+                    "核心目录防复发约束",
+                    "--globs",
+                    "src/**/*.ts,src/**/*.tsx",
+                    "--json",
+                ]
+            )
+            self.assertEqual(sc_b.returncode, 0, sc_b.stdout + sc_b.stderr)
+            rule_text = (root / ".agents/ts-app/rules/guard-src-core.md").read_text(encoding="utf-8")
+            self.assertIn('globs: ["src/**/*.ts", "src/**/*.tsx"]', rule_text)
+
 
 if __name__ == "__main__":
     unittest.main()

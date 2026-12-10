@@ -46,6 +46,13 @@ class PathGlobTests(unittest.TestCase):
             )
         )
 
+    def test_double_star_slash_matches_zero_and_nested_subdirs(self) -> None:
+        self.assertTrue(cs.path_matches("src/app.ts", ["src/**/*.ts"]))
+        self.assertTrue(cs.path_matches("src/labs/a/b.ts", ["src/**/*.ts"]))
+        self.assertFalse(cs.path_matches("scripts/parity/diff.mjs", ["src/**/*.ts"]))
+        self.assertTrue(cs.path_matches("app.ts", ["**/*.ts"]))
+        self.assertTrue(cs.path_matches("a/b/app.ts", ["**/*.ts"]))
+
 
 class RuleMatchTests(unittest.TestCase):
     def test_magic_color(self) -> None:
