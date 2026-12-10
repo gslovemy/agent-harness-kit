@@ -29,6 +29,8 @@
 | `$fix_bugs` / bug 修复 | `bug-triage` |
 | 提测检查 | `qa-handoff` |
 | 自我进化 / C→A | `evolve-gates` |
+| 规范提交 / 分层提交 | `git-commit-pro` |
+| 架构降熵 / 架构治理 | `arch-de-entropy`（显式触发，推荐配 `/goal`） |
 
 可静态判定的项以 `scripts/ai-gates/quality_gate.sh` 为准。**LLM 审查不替代门禁**。
 

@@ -1,23 +1,63 @@
 #!/usr/bin/env node
 /**
- * 将指定实验的采集数据、源码、报错与差异图打包到 tmp/handoff/<labId>/
- * 供 Gemini 网页版（搭配 GitHub 导入或直接拖拽上传）快速开发与批量修复。
+ * 将指定模块的规格文档、源码、错误输出与对比截图打包到 tmp/handoff/<scope>/
+ * 供网页端长上下文大模型快速生成首版实现或批量修复。
  *
  * 用法：
- *   node scripts/parity/pack-for-web.mjs --lab <labId> [--mode auto|init|fix] [--run-check] [--max-shots 12]
+ *   node pack-for-web.mjs --scope <id> --src <dir1,dir2> --doc <docDir> [--allow "<p1,p2>"] [--check-cmd "<cmd>"] [--mode auto|init|fix] [--run-check]
+ *   node pack-for-web.mjs --lab <id> [--mode auto|init|fix] [--run-check]   # 兼容模式
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { compactStylesAudit } from './compact-styles.mjs';
-import { buildContactSheets } from './make-contact-sheet.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = process.cwd();
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+async function loadOptionalParityHelpers() {
+  const candidates = [
+    SCRIPT_DIR,
+    path.resolve(SCRIPT_DIR, '../../ui-parity/scripts'),
+    path.join(ROOT, 'scripts/parity'),
+    path.join(ROOT, '.agents/kit/extensions/ui-parity/scripts'),
+  ];
+  let compactStylesAudit = null;
+  let buildContactSheets = null;
+  for (const dir of candidates) {
+    if (!compactStylesAudit && fs.existsSync(path.join(dir, 'compact-styles.mjs'))) {
+      try {
+        const mod = await import(pathToFileURL(path.join(dir, 'compact-styles.mjs')).href);
+        if (typeof mod.compactStylesAudit === 'function') compactStylesAudit = mod.compactStylesAudit;
+      } catch {
+        // 可选依赖，忽略
+      }
+    }
+    if (!buildContactSheets && fs.existsSync(path.join(dir, 'make-contact-sheet.mjs'))) {
+      try {
+        const mod = await import(pathToFileURL(path.join(dir, 'make-contact-sheet.mjs')).href);
+        if (typeof mod.buildContactSheets === 'function') buildContactSheets = mod.buildContactSheets;
+      } catch {
+        // 可选依赖，忽略
+      }
+    }
+  }
+  return { compactStylesAudit, buildContactSheets };
+}
 
 function parseArgs(argv) {
   const args = {
+    scope: '',
     lab: '',
+    src: '',
+    doc: '',
+    out: '',
+    allow: '',
+    checkCmd: '',
+    shotsRef: '',
+    shotsLocal: '',
+    shotsDiff: '',
     mode: 'auto',
     runCheck: false,
     maxShots: 12,
@@ -25,12 +65,21 @@ function parseArgs(argv) {
   };
   for (let i = 2; i < argv.length; i++) {
     const k = argv[i];
-    if (k === '--lab' && argv[i + 1]) args.lab = argv[++i];
+    if (k === '--scope' && argv[i + 1]) args.scope = argv[++i];
+    else if (k === '--lab' && argv[i + 1]) args.lab = argv[++i];
+    else if (k === '--src' && argv[i + 1]) args.src = argv[++i];
+    else if (k === '--doc' && argv[i + 1]) args.doc = argv[++i];
+    else if (k === '--out' && argv[i + 1]) args.out = argv[++i];
+    else if (k === '--allow' && argv[i + 1]) args.allow = argv[++i];
+    else if (k === '--check-cmd' && argv[i + 1]) args.checkCmd = argv[++i];
+    else if (k === '--shots-ref' && argv[i + 1]) args.shotsRef = argv[++i];
+    else if (k === '--shots-local' && argv[i + 1]) args.shotsLocal = argv[++i];
+    else if (k === '--shots-diff' && argv[i + 1]) args.shotsDiff = argv[++i];
     else if (k === '--mode' && argv[i + 1]) args.mode = argv[++i];
     else if (k === '--run-check') args.runCheck = true;
     else if (k === '--max-shots' && argv[i + 1]) args.maxShots = Number(argv[++i]) || 12;
     else if (k === '--no-styles-json') args.includeStylesJson = false;
-    else if (!k.startsWith('--') && !args.lab) args.lab = k;
+    else if (!k.startsWith('--') && !args.scope) args.scope = k;
   }
   return args;
 }
@@ -44,7 +93,7 @@ function readJsonSafe(filePath) {
 }
 
 function readTextSafe(filePath, maxChars = 120000) {
-  if (!fs.existsSync(filePath)) return null;
+  if (!filePath || !fs.existsSync(filePath)) return null;
   const content = fs.readFileSync(filePath, 'utf8');
   if (content.length <= maxChars) return content;
   return `${content.slice(0, maxChars)}\n\n... [已截断，原文件共 ${content.length} 字符，完整版见仓库路径 ${path.relative(ROOT, filePath)}]`;
@@ -52,9 +101,9 @@ function readTextSafe(filePath, maxChars = 120000) {
 
 function walkFiles(dir, exts = null) {
   const out = [];
-  if (!fs.existsSync(dir)) return out;
+  if (!dir || !fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === '__pycache__') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       out.push(...walkFiles(full, exts));
@@ -70,31 +119,50 @@ function ensureCleanDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-function runLocalCheck() {
-  const sections = [];
-  for (const cmd of ['pnpm test', 'pnpm build']) {
+function inferCheckCommand(explicitCmd) {
+  if (explicitCmd) return explicitCmd;
+  const pkgPath = path.join(ROOT, 'package.json');
+  if (fs.existsSync(pkgPath)) {
     try {
-      const output = execSync(cmd, {
-        cwd: ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      sections.push(`### ${cmd} (PASS)\n\`\`\`\n${output.trim().slice(-4000)}\n\`\`\``);
-    } catch (err) {
-      const stdout = err.stdout ? String(err.stdout) : '';
-      const stderr = err.stderr ? String(err.stderr) : '';
-      sections.push(
-        `### ${cmd} (FAILED, exit=${err.status ?? 1})\n\`\`\`\n${(stdout + '\n' + stderr).trim().slice(-8000)}\n\`\`\``
-      );
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      const scripts = pkg.scripts || {};
+      const mgr = fs.existsSync(path.join(ROOT, 'pnpm-lock.yaml'))
+        ? 'pnpm'
+        : fs.existsSync(path.join(ROOT, 'yarn.lock'))
+          ? 'yarn'
+          : 'npm';
+      const run = (name) => (mgr === 'npm' && name !== 'test' ? `npm run ${name}` : `${mgr} ${name}`);
+      const cmds = [];
+      if (scripts.test) cmds.push(run('test'));
+      if (scripts.build) cmds.push(run('build'));
+      if (cmds.length > 0) return cmds.join(' && ');
+    } catch {
+      // 忽略
     }
   }
-  return sections.join('\n\n');
+  if (fs.existsSync(path.join(ROOT, 'pyproject.toml'))) return 'python3 -m pytest';
+  return '';
+}
+
+function runLocalCheck(checkCmd) {
+  if (!checkCmd) return '';
+  try {
+    const output = execSync(checkCmd, {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return `### ${checkCmd} (PASS)\n\`\`\`\n${output.trim().slice(-4000)}\n\`\`\``;
+  } catch (err) {
+    const stdout = err.stdout ? String(err.stdout) : '';
+    const stderr = err.stderr ? String(err.stderr) : '';
+    return `### ${checkCmd} (FAILED, exit=${err.status ?? 1})\n\`\`\`\n${(stdout + '\n' + stderr).trim().slice(-8000)}\n\`\`\``;
+  }
 }
 
 function summarizeStyleDiff(diffPath) {
   const data = readJsonSafe(diffPath);
   if (!data) return null;
-  // 兼容数组或含 failures/diffs 字段的对象
   const items = Array.isArray(data)
     ? data
     : data.failures || data.diffs || data.items || data.mismatches || [];
@@ -103,38 +171,31 @@ function summarizeStyleDiff(diffPath) {
   return JSON.stringify(
     {
       summary: data.summary ?? { totalDiffItems: total, shown: Array.isArray(top) ? top.length : 'all' },
+      topRootCauses: data.topRootCauses || undefined,
       topDiffs: top,
     },
     null,
-    2
+    2,
   );
 }
 
-function copyScreenshots(labId, mode, outDir, maxShots) {
+function copyScreenshots({ refDir, exactDir, diffDir, mode, outDir, maxShots, buildContactSheets }) {
   const shotsDir = path.join(outDir, '02_screenshots');
   fs.mkdirSync(shotsDir, { recursive: true });
-
-  const refDir = path.join(ROOT, 'doc', labId, 'assets', 'ref_detail');
-  const exactDir = path.join(ROOT, 'doc', labId, 'assets', 'exact_ui');
-  const diffDir = path.join(ROOT, 'doc', labId, 'assets', 'diff');
-
   const copied = [];
 
   if (mode === 'init') {
     const origFiles = walkFiles(refDir, ['.png']).filter((f) => path.basename(f).startsWith('orig_'));
     for (const f of origFiles.slice(0, maxShots)) {
-      const dest = path.join(shotsDir, path.basename(f));
-      fs.copyFileSync(f, dest);
+      fs.copyFileSync(f, path.join(shotsDir, path.basename(f)));
       copied.push(path.basename(f));
     }
     return copied;
   }
 
-  // fix 模式：优先根据 pixel_diff_summary.json 挑选差异最大的场景，同时拷 orig / exact / diff
-  const summaryPath = path.join(diffDir, 'pixel_diff_summary.json');
+  const summaryPath = diffDir ? path.join(diffDir, 'pixel_diff_summary.json') : '';
   const summary = readJsonSafe(summaryPath);
   let scenes = [];
-
   if (summary && Array.isArray(summary.results)) {
     const scoreScene = (r) =>
       (r.pass === false ? 100 : 0) +
@@ -148,8 +209,7 @@ function copyScreenshots(labId, mode, outDir, maxShots) {
       .map((r) => r.scene)
       .filter(Boolean);
   }
-
-  if (scenes.length === 0) {
+  if (scenes.length === 0 && diffDir) {
     const diffPngs = walkFiles(diffDir, ['.png']).filter((f) => path.basename(f).startsWith('diff_'));
     scenes = diffPngs.map((f) => path.basename(f).replace(/^diff_/, '').replace(/\.png$/, ''));
   }
@@ -161,6 +221,7 @@ function copyScreenshots(labId, mode, outDir, maxShots) {
       [exactDir, 'exact_'],
       [diffDir, 'diff_'],
     ]) {
+      if (!dir) continue;
       const src = path.join(dir, `${prefix}${scene}.png`);
       if (fs.existsSync(src)) {
         fs.copyFileSync(src, path.join(shotsDir, `${prefix}${scene}.png`));
@@ -169,8 +230,7 @@ function copyScreenshots(labId, mode, outDir, maxShots) {
     }
   }
 
-  // 如果还没有 diff 图，退回拷贝 orig 图
-  if (copied.length === 0) {
+  if (copied.length === 0 && refDir) {
     const origFiles = walkFiles(refDir, ['.png']).filter((f) => path.basename(f).startsWith('orig_'));
     for (const f of origFiles.slice(0, maxShots)) {
       fs.copyFileSync(f, path.join(shotsDir, path.basename(f)));
@@ -178,8 +238,7 @@ function copyScreenshots(labId, mode, outDir, maxShots) {
     }
   }
 
-  if (mode === 'fix' && copied.length > 0) {
-    // 额外生成横排三联拼图（orig | exact | diff），便于网页版单图浏览多场景
+  if (mode === 'fix' && copied.length > 0 && typeof buildContactSheets === 'function' && refDir && exactDir && diffDir) {
     try {
       const sheets = buildContactSheets({
         refDir,
@@ -190,158 +249,134 @@ function copyScreenshots(labId, mode, outDir, maxShots) {
         perSheet: 4,
         thumbW: 480,
       });
-      for (const s of sheets) {
-        copied.push(path.basename(s.file));
-      }
+      for (const s of sheets) copied.push(path.basename(s.file));
     } catch {
-      // 忽略拼图异常，不影响基础单图打包
+      // 忽略拼图异常
     }
   }
 
   return copied;
 }
 
-function buildPrompt({ labId, toolInfo, mode, hasGitHub, checkReport, copiedShots }) {
-  const subject = toolInfo?.subject || '<subject>';
-  const title = toolInfo?.title || toolInfo?.shortTitle || labId;
-  const routePath = toolInfo?.path || `/labs/${labId}`;
-
+function buildPrompt({ scopeId, allowList, mode, hasGitHub, checkReport, copiedShots, srcDirs, docDir }) {
+  const allowDesc = allowList.join('`、`');
+  const firstAllow = allowList[0] || `src/${scopeId}/`;
   const taskDesc =
     mode === 'init'
-      ? `请基于本次附带的采集数据（\`01_context_bundle.md\`）与参考截图（\`02_screenshots/\`），为实验 **${title}（\`${labId}\`，学科 \`${subject}\`，路由 \`${routePath}\`）** 一次性完成：
-1. 生成唯一细节基准文档 \`doc/${labId}/${labId}_detail_spec.md\` 与学科规格文档 \`doc/${labId}/01_${subject}_spec.md\`；
-2. 生成完整可编译、可运行的首版源码（目录 \`src/labs/${labId}/\`）：
-   - \`types.ts\`、\`presets/\`、\`solver/\`（零 DOM/React 依赖）、\`store/\`、\`i18n/dict.ts\`
-   - \`${labId}.css\`（根容器 \`.lab-${labId}-root\`，所有 class 与 \`@keyframes\` 带 \`${labId}-\` 前缀，禁止裸写全局标签选择器）
-   - 2D/3D 场景与 UI 组件（关键元素标注 \`data-parity-id\`）
-   - 单元测试 \`solver/__tests__/*.spec.ts\` 与 \`store/__tests__/*.spec.ts\`
-3. 在所属学科路由注册表 \`src/labs/registry/${subject}.ts\` 中注册懒加载路由（严禁修改 \`src/App.tsx\`、\`src/index.css\`、\`src/data/tools.json\`）。`
-      : `请基于 \`01_context_bundle.md\` 中的当前源码、编译/测试报错、样式差异摘要（\`style_diff.json\`）以及 \`02_screenshots/\` 中的 \`orig / exact / diff\` 对比截图，**本轮一次性批量修复所有构建报错、样式偏差与视觉问题**。
+      ? `请基于本次附带的上下文包（\`01_context_bundle.md\`）与截图（\`02_screenshots/\`），为模块 **${scopeId}** 生成完整的首版源码、规格说明与单元测试：
+- 目标源码目录：\`${srcDirs.join('`、`')}\`
+- 目标文档目录：\`${docDir || `docs/${scopeId}`}\``
+      : `请基于 \`01_context_bundle.md\` 中的当前源码、构建/测试报错、差异摘要以及 \`02_screenshots/\` 对比图，**本轮一次性批量修复所有构建报错、契约偏差与视觉问题**。
 要求：
-- 严格遵守 \`lab-detail-parity\` 容差，不“加戏”、不删减参考站原有效果；
-- 只输出**有改动的新建或完整替换文件**，不要省略文件内容（禁止写 \`// ... 其余代码省略\`）。`;
+- 严格遵循上下文中的规格与接口契约，不破坏无关模块；
+- 只输出**有改动的新建或完整替换文件**，禁止省略文件内容（严禁写 \`// ... 其余代码省略\`）。`;
 
-  return `# WebULab → Gemini 网页版交接指令（${labId} / ${mode === 'init' ? '首轮建档与编码' : '批量修复'}）
+  return `# Web Handoff 网页大模型交接指令（${scopeId} / ${mode === 'init' ? '首轮实现' : '批量修复'}）
 
-> 仓库已同步至 GitHub${hasGitHub ? `（\`${hasGitHub}\`）` : ''}。你可以直接导入 GitHub 仓库读取工程背景，或直接阅读本次上传的 \`01_context_bundle.md\` 与截图。
+> 仓库地址：${hasGitHub ? `\`${hasGitHub}\`` : '本地上下文包'}。请结合 \`01_context_bundle.md\` 与附带截图执行。
 
 ## 一、本次任务
 ${taskDesc}
 
-## 二、铁律红线
-1. **严格按实测数据写样式与交互**：禁止凭截图猜测字号/色值，禁止按按钮名猜交互。
-2. **样式与状态隔离**：所有自定义样式写在 \`src/labs/${labId}/${labId}.css\` 且限定在 \`.lab-${labId}-root\` 内，不修改全局 \`src/index.css\` / \`index.html\` / \`src/App.tsx\` / \`src/data/tools.json\`。
-3. **文案与双语**：中英文原文以采集数据为准，写入 \`src/labs/${labId}/i18n/dict.ts\`。
-4. **零省略完整输出**：每个修改/新建的文件必须输出**完整代码**，禁止使用省略号占位，以便本地一键落盘。
+## 二、硬性约束
+1. **以实测与契约为准**：禁止凭猜测编造样式、接口字段或测试结果。
+2. **目录隔离**：仅修改允许范围内的文件，不擅自改动全局入口或无关共享文件。
+3. **零省略完整输出**：每个修改/新建文件必须输出**完整代码**，以便本地脚本一键落盘。
 
 ## 三、强制输出格式（供本地 \`apply-handoff.mjs\` 一键落盘）
-请把所有要写入仓库的文件严格包裹在以下分隔标记中（路径使用相对仓库根目录的正斜杠路径）：
+请把所有要写入仓库的文件严格包裹在以下分隔标记中（相对仓库根目录正斜杠路径）：
 
 \`\`\`text
-=== FILE: doc/${labId}/${labId}_detail_spec.md ===
-(完整文件内容)
-=== END FILE ===
-
-=== FILE: src/labs/${labId}/types.ts ===
+=== FILE: ${firstAllow.replace(/\/$/, '')}/example.ts ===
 (完整文件内容)
 === END FILE ===
 \`\`\`
 
-> 注意：
-> - 只允许输出 \`src/labs/${labId}/**\`、\`doc/${labId}/**\`、\`public/labs/${labId}/**\`、\`src/labs/registry/*.ts\` 路径下的文件；
-> - 不要把多个 \`=== FILE: ... ===\` 嵌套在同一个大代码块里，直接按上面的块逐个输出即可。
+> 允许写入前缀：\`${allowDesc}\`
+> 不要把多个 \`=== FILE: ... ===\` 块嵌套在同一个外层 markdown 代码块里。
 
 ${copiedShots.length > 0 ? `## 四、本次附带截图（共 ${copiedShots.length} 张）\n${copiedShots.map((s) => `- \`${s}\``).join('\n')}\n` : ''}
-${checkReport ? `## 五、本地最近一次构建与测试输出\n${checkReport}\n` : ''}`;
+${checkReport ? `## 五、本地最近一次检查输出\n${checkReport}\n` : ''}`;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv);
-  if (!args.lab) {
-    console.error('用法: node scripts/parity/pack-for-web.mjs --lab <labId> [--mode auto|init|fix] [--run-check]');
+  const scopeId = (args.scope || args.lab || '').trim();
+  if (!scopeId) {
+    console.error('用法: node pack-for-web.mjs --scope <id> --src <dir1,dir2> --doc <docDir> [--allow "<p1,p2>"] [--check-cmd "<cmd>"] [--mode auto|init|fix] [--run-check]');
+    console.error('兼容模式: --lab <id>');
     process.exit(1);
   }
 
-  const labId = args.lab.trim();
-  const labSrcDir = path.join(ROOT, 'src', 'labs', labId);
-  const labDocDir = path.join(ROOT, 'doc', labId);
+  const isLegacyLab = Boolean(args.lab && !args.src && !args.doc);
+  const srcRels = args.src
+    ? args.src.split(',').map((s) => s.trim()).filter(Boolean)
+    : isLegacyLab
+      ? [`src/labs/${scopeId}`]
+      : [`src/${scopeId}`];
+  const docRel = args.doc || (isLegacyLab ? `doc/${scopeId}` : `docs/${scopeId}`);
+  const allowList = args.allow
+    ? args.allow.split(',').map((s) => s.trim()).filter(Boolean)
+    : args.lab
+      ? [`src/labs/${scopeId}/`, `doc/${scopeId}/`, `public/labs/${scopeId}/`, 'src/labs/registry/']
+      : [...srcRels.map((s) => (s.endsWith('/') ? s : `${s}/`)), docRel.endsWith('/') ? docRel : `${docRel}/`];
 
-  const srcFiles = walkFiles(labSrcDir, ['.ts', '.tsx', '.css', '.json']);
+  const srcFiles = srcRels.flatMap((rel) => walkFiles(path.join(ROOT, rel), ['.ts', '.tsx', '.js', '.jsx', '.py', '.dart', '.css', '.json']));
+  const docFiles = walkFiles(path.join(ROOT, docRel), ['.md', '.json', '.yaml', '.yml']);
   const mode = args.mode === 'auto' ? (srcFiles.length === 0 ? 'init' : 'fix') : args.mode;
 
-  const toolsJson = readJsonSafe(path.join(ROOT, 'src', 'data', 'tools.json')) || [];
-  const toolInfo = Array.isArray(toolsJson) ? toolsJson.find((t) => t.id === labId) : null;
+  const refDir = args.shotsRef ? path.resolve(ROOT, args.shotsRef) : path.join(ROOT, docRel, 'assets', 'ref_detail');
+  const exactDir = args.shotsLocal ? path.resolve(ROOT, args.shotsLocal) : path.join(ROOT, docRel, 'assets', 'exact_ui');
+  const diffDir = args.shotsDiff ? path.resolve(ROOT, args.shotsDiff) : path.join(ROOT, docRel, 'assets', 'diff');
 
   let gitRemote = '';
   try {
-    gitRemote = execSync('git remote get-url origin', { cwd: ROOT, encoding: 'utf8' }).trim();
+    gitRemote = execSync('git remote get-url origin', { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     gitRemote = '';
   }
 
-  const outDir = path.join(ROOT, 'tmp', 'handoff', labId);
+  const outDir = args.out ? path.resolve(ROOT, args.out) : path.join(ROOT, 'tmp', 'handoff', scopeId);
   ensureCleanDir(outDir);
 
+  const checkCmd = inferCheckCommand(args.checkCmd);
   let checkReport = '';
-  if (args.runCheck) {
-    console.log('[pack-for-web] 正在运行 pnpm test && pnpm build 采集最新报错...');
-    checkReport = runLocalCheck();
+  if (args.runCheck && checkCmd) {
+    console.log(`[pack-for-web] 正在运行检查：${checkCmd} ...`);
+    checkReport = runLocalCheck(checkCmd);
   }
 
-  const copiedShots = copyScreenshots(labId, mode, outDir, args.maxShots);
+  const { compactStylesAudit, buildContactSheets } = await loadOptionalParityHelpers();
+  const copiedShots = copyScreenshots({
+    refDir,
+    exactDir,
+    diffDir,
+    mode,
+    outDir,
+    maxShots: args.maxShots,
+    buildContactSheets,
+  });
 
-  // 组装单个合并上下文文件 01_context_bundle.md
   const bundleParts = [];
-  bundleParts.push(`# Context Bundle: ${labId} (${mode})\n`);
-  if (toolInfo) {
-    bundleParts.push(`## tools.json 元信息\n\`\`\`json\n${JSON.stringify(toolInfo, null, 2)}\n\`\`\`\n`);
-  }
+  bundleParts.push(`# Context Bundle: ${scopeId} (${mode})\n`);
 
-  // 1. 文档与采集数据
-  const docCandidates = [
-    path.join(labDocDir, 'progress.md'),
-    path.join(labDocDir, `${labId}_detail_spec.md`),
-    path.join(labDocDir, 'assets_manifest.md'),
-    path.join(labDocDir, 'assets', 'ref_detail', 'ref_meta.json'),
-    path.join(labDocDir, 'assets', 'ref_detail', 'coverage_report.md'),
-    path.join(labDocDir, 'assets', 'ref_detail', 'interaction_inventory.json'),
-    path.join(labDocDir, 'assets', 'ref_detail', 'states_dump.json'),
-    path.join(labDocDir, 'assets', 'parity_matrix.json'),
-  ];
-
-  // 自动包含 01_*_spec.md
-  if (fs.existsSync(labDocDir)) {
-    for (const name of fs.readdirSync(labDocDir)) {
-      if (/^01_.*_spec\.md$/.test(name)) {
-        docCandidates.push(path.join(labDocDir, name));
-      }
-    }
-  }
-
-  if (args.includeStylesJson) {
-    const compactPath = path.join(labDocDir, 'assets', 'ref_detail', 'exact_styles_compact.json');
-    const rawAuditPath = path.join(labDocDir, 'assets', 'ref_detail', 'exact_styles_audit.json');
-    if (fs.existsSync(compactPath)) {
-      docCandidates.push(compactPath);
-    } else if (fs.existsSync(rawAuditPath)) {
-      // 现场自动去噪压缩（从 1~2 MB 压至 ~30 KB），避免 100 KB 暴力截断丢失样式信息
+  if (args.includeStylesJson && fs.existsSync(refDir)) {
+    const compactPath = path.join(refDir, 'exact_styles_compact.json');
+    const rawAuditPath = path.join(refDir, 'exact_styles_audit.json');
+    if (!fs.existsSync(compactPath) && fs.existsSync(rawAuditPath) && typeof compactStylesAudit === 'function') {
       const rawAudit = readJsonSafe(rawAuditPath);
       if (rawAudit) {
         const compactObj = compactStylesAudit(rawAudit);
         bundleParts.push(
-          `## FILE: doc/${labId}/assets/ref_detail/exact_styles_compact.json (auto-compacted)\n\`\`\`json\n${JSON.stringify(compactObj, null, 2)}\n\`\`\`\n`,
+          `## FILE: ${path.relative(ROOT, compactPath)} (auto-compacted)\n\`\`\`json\n${JSON.stringify(compactObj, null, 2)}\n\`\`\`\n`,
         );
       }
     }
   }
 
-  // 自动附带 3D LookDev 采集数据（若存在）
-  const lookdevPath = path.join(labDocDir, 'assets', 'ref_detail', 'scene3d_lookdev.json');
-  if (fs.existsSync(lookdevPath)) {
-    docCandidates.push(lookdevPath);
-  }
-
-  for (const fp of docCandidates) {
+  for (const fp of docFiles) {
+    const base = path.basename(fp);
+    if (base === 'exact_styles_audit.json' || base === 'style_diff.json' || base === 'pixel_diff_summary.json') continue;
     const content = readTextSafe(fp, 100000);
     if (content) {
       const rel = path.relative(ROOT, fp);
@@ -350,34 +385,20 @@ function main() {
     }
   }
 
-  // 2. 路由注册表示例（让网页版知道准确注册写法）
-  const subject = toolInfo?.subject;
-  const regFile = subject
-    ? path.join(ROOT, 'src', 'labs', 'registry', `${['physics', 'chemistry', 'biology'].includes(subject) ? subject : 'other'}.ts`)
-    : null;
-  if (regFile && fs.existsSync(regFile)) {
-    bundleParts.push(
-      `## FILE: ${path.relative(ROOT, regFile)}\n\`\`\`ts\n${readTextSafe(regFile, 20000)}\n\`\`\`\n`
-    );
-  }
-
-  // 3. fix 模式：附带当前实验源码与 diff 摘要
   if (mode === 'fix') {
-    const styleDiffSummary = summarizeStyleDiff(path.join(labDocDir, 'assets', 'diff', 'style_diff.json'));
+    const styleDiffSummary = summarizeStyleDiff(path.join(diffDir, 'style_diff.json'));
     if (styleDiffSummary) {
-      bundleParts.push(`## 样式对拍超容差摘要 (style_diff.json)\n\`\`\`json\n${styleDiffSummary}\n\`\`\`\n`);
+      bundleParts.push(`## 样式差分摘要 (style_diff.json)\n\`\`\`json\n${styleDiffSummary}\n\`\`\`\n`);
     }
-
-    const pixelSummary = readTextSafe(path.join(labDocDir, 'assets', 'diff', 'pixel_diff_summary.json'), 30000);
+    const pixelSummary = readTextSafe(path.join(diffDir, 'pixel_diff_summary.json'), 30000);
     if (pixelSummary) {
       bundleParts.push(`## 像素差分摘要 (pixel_diff_summary.json)\n\`\`\`json\n${pixelSummary}\n\`\`\`\n`);
     }
-
     for (const fp of srcFiles) {
       const content = readTextSafe(fp, 60000);
       if (content) {
         const rel = path.relative(ROOT, fp);
-        const ext = path.extname(fp).slice(1) || 'ts';
+        const ext = path.extname(fp).slice(1) || 'txt';
         bundleParts.push(`## FILE: ${rel}\n\`\`\`${ext}\n${content}\n\`\`\`\n`);
       }
     }
@@ -388,12 +409,14 @@ function main() {
   }
 
   const promptText = buildPrompt({
-    labId,
-    toolInfo,
+    scopeId,
+    allowList,
     mode,
     hasGitHub: gitRemote,
     checkReport,
     copiedShots,
+    srcDirs: srcRels,
+    docDir: docRel,
   });
 
   fs.writeFileSync(path.join(outDir, '00_prompt.md'), promptText, 'utf8');
@@ -401,17 +424,17 @@ function main() {
 
   const bundleSizeKB = (fs.statSync(path.join(outDir, '01_context_bundle.md')).size / 1024).toFixed(1);
   console.log(`\n[pack-for-web] 打包完成！`);
-  console.log(`  实验 ID : ${labId}`);
+  console.log(`  作用域  : ${scopeId}`);
   console.log(`  模式    : ${mode}`);
   console.log(`  输出目录: ${path.relative(ROOT, outDir)}`);
   console.log(`  Prompt  : ${path.relative(ROOT, path.join(outDir, '00_prompt.md'))}`);
   console.log(`  上下文包: ${path.relative(ROOT, path.join(outDir, '01_context_bundle.md'))} (${bundleSizeKB} KB)`);
-  console.log(`  截图数  : ${copiedShots.length} 张 (位于 02_screenshots/)`);
-  console.log(`\n下一步：`);
-  console.log(`  1. 打开 Gemini 网页版（推荐已导入 GitHub 仓库或打开专属 Gem）`);
-  console.log(`  2. 上传 01_context_bundle.md 与 02_screenshots/ 里的截图，粘贴 00_prompt.md 内容发送`);
-  console.log(`  3. 复制 Gemini 回复后，在本地执行：`);
-  console.log(`     pbpaste | node scripts/parity/apply-handoff.mjs --lab ${labId} --verify\n`);
+  console.log(`  截图数  : ${copiedShots.length} 张`);
+  console.log(`\n下一步落盘：`);
+  console.log(`  pbpaste | node apply-handoff.mjs --allow "${allowList.join(',')}"${checkCmd ? ` --check-cmd "${checkCmd}"` : ''} --verify\n`);
 }
 
-main();
+main().catch((err) => {
+  console.error('[pack-for-web] 执行异常:', err);
+  process.exit(1);
+});

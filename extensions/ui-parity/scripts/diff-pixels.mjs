@@ -408,16 +408,31 @@ function main() {
   }
 
   if (!args.ref || !args.local || !args.out) {
-    console.error('用法: diff-pixels.mjs --ref <ref_dir> --local <exact_dir> --out <diff_dir> [--threshold 0.1] [--max-ratio 0.001] [--masks masks.json] [--canvas-box x,y,w,h] [--strict-3d]');
+    console.error('用法: diff-pixels.mjs --ref <ref_dir> --local <exact_dir> --out <diff_dir> [--threshold 0.1] [--max-ratio 0.001] [--masks masks.json] [--canvas-box x,y,w,h] [--strict-3d] [--scenes s00_default,s01_ch01]');
     process.exit(2);
   }
 
-  const refFiles = fs.readdirSync(args.ref).filter((f) => f.startsWith('orig_') && f.endsWith('.png')).sort();
+  const allRefFiles = fs.readdirSync(args.ref).filter((f) => f.startsWith('orig_') && f.endsWith('.png')).sort();
+  const selectedScenes =
+    typeof args.scenes === 'string' && args.scenes.trim()
+      ? args.scenes
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : null;
+  const refFileSet = new Set(allRefFiles);
+  const targetScenes = selectedScenes
+    ? selectedScenes
+    : allRefFiles.map((f) => f.slice('orig_'.length, -'.png'.length));
   fs.mkdirSync(args.out, { recursive: true });
 
   const results = [];
-  for (const file of refFiles) {
-    const scene = file.slice('orig_'.length, -'.png'.length);
+  for (const scene of targetScenes) {
+    const file = `orig_${scene}.png`;
+    if (!refFileSet.has(file)) {
+      results.push({ scene, pass: false, domPass: false, canvasPass: false, reason: `缺少参考截图: ${file}` });
+      continue;
+    }
     const origPath = path.join(args.ref, file);
     const exactPath = path.join(args.local, `exact_${scene}.png`);
     const diffPath = path.join(args.out, `diff_${scene}.png`);
@@ -460,9 +475,30 @@ function main() {
   const avgNonBlackRgbDiff = avg(nbRgbList, 2);
   const avgPaletteHistDist = avg(paletteList, 3);
 
+  // 汇总最差 Top-5 失败场景，终端直接可读，避免每次通读上千行 pixel_diff_summary.json
+  const worstScenes = results
+    .filter((r) => !r.pass)
+    .sort((a, b) => {
+      const sa = a.canvasMetrics?.structuralSSIM ?? 1;
+      const sb = b.canvasMetrics?.structuralSSIM ?? 1;
+      if (sa !== sb) return sa - sb;
+      return (b.diffRatio ?? 1) - (a.diffRatio ?? 1);
+    })
+    .slice(0, 5)
+    .map((r) => ({
+      scene: r.scene,
+      domPass: r.domPass,
+      diffPercent: r.diffPercent || null,
+      canvasPass: r.canvasPass,
+      structuralSSIM: r.canvasMetrics?.structuralSSIM ?? null,
+      edgeGradSSIM: r.canvasMetrics?.edgeGradSSIM ?? null,
+      reasons: r.reason ? [r.reason] : r.canvasMetrics?.canvasFailReasons || (r.domPass === false ? ['DOM 像素超容差'] : []),
+    }));
+
   const summary = {
     generatedAt: new Date().toISOString(),
     strict3d,
+    ...(selectedScenes ? { selectedScenes } : {}),
     total: results.length,
     passed,
     failed: results.length - passed,
@@ -474,13 +510,18 @@ function main() {
     avgNonBlackLumDelta,
     avgNonBlackRgbDiff,
     avgPaletteHistDist,
+    worstScenes,
     results,
   };
-  fs.writeFileSync(path.join(args.out, 'pixel_diff_summary.json'), JSON.stringify(summary, null, 2));
+  // 仅局部 --scenes 过滤时写入独立子集摘要，防止覆盖全量 pixel_diff_summary.json 误导 Gate B 审计
+  const summaryFileName = selectedScenes ? 'pixel_diff_subset_summary.json' : 'pixel_diff_summary.json';
+  fs.writeFileSync(path.join(args.out, summaryFileName), JSON.stringify(summary, null, 2));
   console.log(
     JSON.stringify(
       {
+        summaryFile: summaryFileName,
         strict3d,
+        ...(selectedScenes ? { selectedScenes } : {}),
         total: summary.total,
         passed: summary.passed,
         failed: summary.failed,
@@ -492,6 +533,7 @@ function main() {
         avgNonBlackLumDelta,
         avgNonBlackRgbDiff,
         avgPaletteHistDist,
+        worstScenes,
       },
       null,
       2,

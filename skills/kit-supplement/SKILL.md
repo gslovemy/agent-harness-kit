@@ -16,13 +16,26 @@ description: "一键自动扫描规范缺口与踩坑台账，按 A(静态正则
    ```bash
    python3 .agents/kit/core/cli/supplement.py scan --root . --json
    ```
-2. **生成对应轨道脚手架**：
-   ```bash
-   python3 .agents/kit/core/cli/supplement.py scaffold --root . --track <A|B|C> --id <slug> --desc "<触发与约束说明>"
-   ```
-3. **结合项目事实填充内容**：补齐具体可执行步骤、失败分支与反例清单；C 轨保持 `SKILL.md ≤ 4 KB`。
+2. **按轨道生成脚手架**：
+   - **A 轨（静态正则门禁）**：建议携带 `--pattern`、`--seed-line`、`--seed-file` 与 `--path-glob`（限定源码目录防误伤文档/CLI）：
+     ```bash
+     python3 .agents/kit/core/cli/supplement.py scaffold --root . --track A --id <slug> --desc "<说明>" \
+       --pattern '<regex>' --seed-line '<违规示例行>' --seed-file 'src/example.ts' --path-glob 'src/**/*.ts' --json
+     ```
+     > ⚠️ A 轨脚手架仅生成 `evolution/candidates/<slug>.json` 与 `benchmarks/cases/*-<slug>/`；**经人工审阅确认后**将规则写入 `.agents/<id>/constitution.rules.json`，并跑 `./.agents/kit/scripts/ai-gates/run_benchmarks.sh` 验证生效。
+   - **B 轨（按需 Rule）**：支持 `--globs`、`--scope`、`--tier`：
+     ```bash
+     python3 .agents/kit/core/cli/supplement.py scaffold --root . --track B --id <slug> --desc "<说明>" --globs 'src/**/*.ts,src/**/*.tsx' --json
+     ```
+   - **C 轨（薄壳 Skill）**：
+     ```bash
+     python3 .agents/kit/core/cli/supplement.py scaffold --root . --track C --id <slug> --desc "<触发词与职责>" --json
+     ```
+3. **结合项目事实填充内容**：精读热点代码与历史 fix diff，补齐可执行步骤、失败分支与反例；C 轨保持 `SKILL.md ≤ 4 KB`（细则拆至 `references/*.md`）。
 4. **同步并跑通门禁**：
    ```bash
    python3 .agents/kit/core/cli/supplement.py apply --root . --json
+   ./.agents/kit/scripts/ai-gates/quality_gate.sh --skip-analyze --json
+   ./.agents/kit/scripts/ai-gates/run_benchmarks.sh
    ```
    若门禁未通过，必须先修复全部报错（如超 4 KB 拆分到 `references/`、补齐 `description` 或修复死链）再复跑，严禁带病提交。

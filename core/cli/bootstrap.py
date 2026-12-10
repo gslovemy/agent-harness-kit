@@ -27,6 +27,22 @@ SKILLS_ANCHOR_START = "<!-- KIT:SKILLS_TABLE:START -->"
 SKILLS_ANCHOR_END = "<!-- KIT:SKILLS_TABLE:END -->"
 
 
+CORE_SKILLS = (
+    "feature-pipeline",
+    "bug-triage",
+    "qa-handoff",
+    "evolve-gates",
+    "kit-bootstrap",
+    "kit-supplement",
+)
+DEFAULT_EXTRA_SKILLS = ("git-commit-pro", "arch-de-entropy")
+EXT_SKILL_MAP = {
+    "patrol": "kit-patrol",
+    "ui-parity": "ui-parity",
+    "web-handoff": "web-handoff",
+}
+
+
 def _load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     if spec is None or spec.loader is None:
@@ -200,15 +216,20 @@ def profile_repo(root: Path) -> dict[str, Any]:
     }
 
 
-def _copy_kit_into(kit_src: Path, kit_dest: Path, mode: str) -> None:
+def _copy_kit_into(kit_src: Path, kit_dest: Path, mode: str, update: bool = False) -> None:
     kit_dest.parent.mkdir(parents=True, exist_ok=True)
     if kit_dest.exists() or kit_dest.is_symlink():
         if kit_dest.resolve() == kit_src.resolve():
             return
         if kit_dest.is_symlink():
             kit_dest.unlink()
-        else:
+        elif not update:
             return
+        elif (kit_dest / ".git").exists():
+            # submodule 管理的 .agents/kit 由 git 负责升级，不强行覆盖
+            return
+        else:
+            shutil.rmtree(kit_dest)
     if mode == "symlink":
         os.symlink(kit_src.resolve(), kit_dest)
         return
@@ -218,6 +239,108 @@ def _copy_kit_into(kit_src: Path, kit_dest: Path, mode: str) -> None:
         ignore=shutil.ignore_patterns(".git", ".DS_Store", "__pycache__", "*.pyc", ".kit-migrations"),
         symlinks=True,
     )
+
+
+def _read_existing_meta(pack_dir: Path) -> dict[str, Any]:
+    meta_file = pack_dir / "project.meta.yaml"
+    if not meta_file.is_file():
+        return {}
+    try:
+        resolver = _load("kit_resolve_pack_meta", Path(__file__).resolve().parents[2] / "scripts/ai-config/resolve_pack.py")
+        return resolver.parse_simple_yaml(meta_file)
+    except (OSError, RuntimeError, FileNotFoundError):
+        return {}
+
+
+def _merge_project_meta_update(meta_file: Path, kit_version: str, extensions: list[str]) -> None:
+    text = meta_file.read_text(encoding="utf-8")
+    text = re.sub(r'(^\s+version:\s*).*$', rf'\g<1>"{kit_version}"', text, count=1, flags=re.MULTILINE)
+    if re.search(r'^\s+enabled_extensions:\s*.*$', text, flags=re.MULTILINE):
+        text = re.sub(
+            r'(^\s+enabled_extensions:\s*).*$',
+            rf'\g<1>"{",".join(extensions)}"',
+            text,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    meta_file.write_text(text, encoding="utf-8")
+
+
+def _resolve_selected_skills(
+    kit_dir: Path,
+    skills: list[str] | None,
+    selected_exts: list[str],
+    existing_pack_dir: Path | None = None,
+) -> list[str]:
+    """解析待安装到项目包的 Kit 通用 Skill 列表（含扩展联动与已有 Kit Skill 增量同步）。"""
+    all_kit_skills = sorted(
+        p.parent.name for p in (kit_dir / "skills").glob("*/SKILL.md") if not p.parent.name.startswith("_")
+    )
+    chosen: list[str] = []
+    if skills is not None and any(s.lower() == "all" for s in skills):
+        chosen.extend(all_kit_skills)
+    elif skills is not None and [s.lower() for s in skills] == ["core"]:
+        chosen.extend(CORE_SKILLS)
+    elif skills is not None:
+        chosen.extend(CORE_SKILLS)
+        chosen.extend(s for s in skills if s not in chosen)
+    else:
+        chosen.extend(CORE_SKILLS)
+        chosen.extend(DEFAULT_EXTRA_SKILLS)
+        # 增量更新时，同步刷新项目包里原本已安装过的同名 Kit Skill
+        if existing_pack_dir and (existing_pack_dir / "skills").is_dir():
+            for existing_sk in sorted((existing_pack_dir / "skills").glob("*/SKILL.md")):
+                sname = existing_sk.parent.name
+                if sname in all_kit_skills and sname not in chosen:
+                    chosen.append(sname)
+
+    for ext in selected_exts:
+        mapped = EXT_SKILL_MAP.get(ext)
+        if mapped and mapped not in chosen:
+            chosen.append(mapped)
+
+    return [s for s in chosen if (kit_dir / "skills" / s / "SKILL.md").is_file()]
+
+
+def _install_extension_and_pack_scripts(
+    kit_dir: Path,
+    root: Path,
+    valid_exts: list[str],
+    selected_skills: list[str],
+    installed_packs: list[str],
+) -> list[str]:
+    """将已启用扩展与预设包的配套可执行脚本同步到目标仓库 scripts/。"""
+    installed: list[str] = []
+    if "ui-parity" in valid_exts or "ui-parity" in selected_skills:
+        src = kit_dir / "extensions/ui-parity/scripts"
+        if src.is_dir():
+            dest = root / "scripts/parity"
+            shutil.copytree(src, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
+            installed.append("scripts/parity")
+    if "web-handoff" in valid_exts or "web-handoff" in selected_skills:
+        src = kit_dir / "extensions/web-handoff/scripts"
+        if src.is_dir():
+            dest = root / "scripts/handoff"
+            shutil.copytree(src, dest, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
+            installed.append("scripts/handoff")
+    if "frontend-ts" in installed_packs:
+        dev_sh = kit_dir / "templates/packs/frontend-ts/scripts/dev_worktree.sh"
+        if dev_sh.is_file():
+            dest_sh = root / "scripts/dev_worktree.sh"
+            dest_sh.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(dev_sh, dest_sh)
+            dest_sh.chmod(0o755)
+            installed.append("scripts/dev_worktree.sh")
+    return installed
+
+
+def _find_existing_pack(root: Path) -> tuple[str, Path] | None:
+    try:
+        resolver = _load("kit_resolve_pack_bootstrap", Path(__file__).resolve().parents[2] / "scripts/ai-config/resolve_pack.py")
+        info = resolver.resolve(root)
+        return str(info["project_id"]), Path(info["pack_path"])
+    except (FileNotFoundError, RuntimeError, ValueError):
+        return None
 
 
 def build_rules_and_skills_tables(root: Path, pack: Path) -> tuple[str, str]:
@@ -368,21 +491,38 @@ def bootstrap_repo(
     project_id: str | None = None,
     packs: list[str] | None = None,
     extensions: list[str] | None = None,
+    skills: list[str] | None = None,
     kit_mode: str = "copy",
     auto: bool = True,
     force: bool = False,
+    update: bool = False,
 ) -> dict[str, Any]:
     root = root.resolve()
     root.mkdir(parents=True, exist_ok=True)
-    pid = slugify_project_id(project_id or root.name)
+    existing = _find_existing_pack(root) if (update or force) and not project_id else None
+    pid = existing[0] if existing else slugify_project_id(project_id or root.name)
     profile = profile_repo(root)
 
-    selected_packs = list(packs) if packs is not None else (profile["recommended_packs"] if auto else ["universal"])
-    selected_exts = list(extensions) if extensions is not None else (profile["recommended_extensions"] if auto else [])
+    pack_dir = existing[1] if existing else (root / ".agents" / pid)
+    pack_existed = pack_dir.exists()
+    existing_meta = _read_existing_meta(pack_dir) if pack_existed else {}
+    prior_exts = [
+        e.strip()
+        for e in str((existing_meta.get("kit") or {}).get("enabled_extensions", "")).split(",")
+        if e.strip()
+    ]
 
-    # 1. Install Kit into .agents/kit if not already present
+    selected_packs = list(packs) if packs is not None else (profile["recommended_packs"] if auto else ["universal"])
+    if extensions is not None:
+        selected_exts = list(dict.fromkeys([*(prior_exts if (update and not force) else []), *extensions]))
+    elif update and prior_exts:
+        selected_exts = list(dict.fromkeys([*prior_exts, *(profile["recommended_extensions"] if auto else [])]))
+    else:
+        selected_exts = profile["recommended_extensions"] if auto else []
+
+    # 1. Install or update Kit into .agents/kit
     kit_dir = root / ".agents/kit"
-    _copy_kit_into(KIT_SELF_ROOT, kit_dir, mode=kit_mode)
+    _copy_kit_into(KIT_SELF_ROOT, kit_dir, mode=kit_mode, update=update or force)
     kit_version = (kit_dir / "VERSION").read_text(encoding="utf-8").strip()
 
     # 2. Install repo scripts (shim-safe)
@@ -397,22 +537,36 @@ def bootstrap_repo(
     if res.returncode != 0:
         raise RuntimeError(f"install_into_repo.sh 失败: {res.stderr or res.stdout}")
 
-    # 3. Create project pack from generic template
-    pack_dir = root / ".agents" / pid
-    if pack_dir.exists() and not force:
-        raise FileExistsError(f"项目包已存在: {pack_dir}（传入 --force 可原地刷新配置）")
+    # 3. Create or incrementally update project pack
+    if pack_existed and not force and not update:
+        raise FileExistsError(f"项目包已存在: {pack_dir}（传入 --update 增量更新或 --force 刷新配置）")
     generic_tpl = kit_dir / "templates/generic"
-    if not pack_dir.exists():
+    if not pack_existed:
         shutil.copytree(generic_tpl, pack_dir, ignore=shutil.ignore_patterns(".DS_Store"))
     for subdir in ("skills", "agents", "hooks", "rules", "benchmarks/cases", "evolution/journal", "evolution/candidates"):
         (pack_dir / subdir).mkdir(parents=True, exist_ok=True)
 
-    # Copy constitution, agents, core skills, hooks, example benchmarks if missing
+    # Copy constitution, agents, selected skills, hooks, example benchmarks
     if not (pack_dir / "constitution.rules.json").is_file():
-        shutil.copy2(kit_dir / "constitution.rules.json.example", pack_dir / "constitution.rules.json")
+        const_data = json.loads((kit_dir / "constitution.rules.json.example").read_text(encoding="utf-8"))
+        # JS/TS 项目默认将 example-no-console 限定在 src/**，避免误杀 scripts/ CLI 工具与 Markdown 文档
+        if profile.get("stack") in {"TypeScript", "JavaScript"}:
+            for rule in const_data.get("rules", []):
+                if rule.get("id") == "example-no-console" and not rule.get("path_globs"):
+                    rule["path_globs"] = ["src/**/*.ts", "src/**/*.tsx", "src/**/*.js", "src/**/*.jsx"]
+        (pack_dir / "constitution.rules.json").write_text(
+            json.dumps(const_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
     if (kit_dir / "agents").is_dir():
         shutil.copytree(kit_dir / "agents", pack_dir / "agents", dirs_exist_ok=True)
-    for sk in ("feature-pipeline", "bug-triage", "qa-handoff", "evolve-gates", "kit-bootstrap", "kit-supplement"):
+
+    selected_skills = _resolve_selected_skills(
+        kit_dir,
+        skills,
+        selected_exts,
+        existing_pack_dir=pack_dir if (pack_existed and update) else None,
+    )
+    for sk in selected_skills:
         src_sk = kit_dir / "skills" / sk
         if src_sk.is_dir():
             shutil.copytree(src_sk, pack_dir / "skills" / sk, dirs_exist_ok=True)
@@ -421,13 +575,14 @@ def bootstrap_repo(
     if (kit_dir / "benchmarks/cases").is_dir():
         shutil.copytree(kit_dir / "benchmarks/cases", pack_dir / "benchmarks/cases", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
 
-    # Install selected preset packs (templates/packs/<name>)
+    # Install selected preset packs (templates/packs/<name>); in update-only mode only add packs if explicitly passed or missing rules
     installed_packs: list[str] = []
+    apply_packs = (not update) or (packs is not None) or (not pack_existed)
     for pack_name in selected_packs:
         pdir = kit_dir / "templates/packs" / pack_name
         if not pdir.is_dir():
             continue
-        if (pdir / "rules").is_dir():
+        if apply_packs and (pdir / "rules").is_dir():
             for rfile in sorted((pdir / "rules").glob("*.md")):
                 shutil.copy2(rfile, pack_dir / "rules" / rfile.name)
         pit_tpl = pdir / "pitfalls.template.md"
@@ -435,14 +590,19 @@ def bootstrap_repo(
             shutil.copy2(pit_tpl, pack_dir / "evolution/pitfalls.md")
         installed_packs.append(pack_name)
 
-    # Validate extensions exist
+    # Validate extensions exist & sync extension/pack scripts
     valid_exts = [e for e in selected_exts if (kit_dir / "extensions" / e).is_dir()]
+    installed_scripts = _install_extension_and_pack_scripts(kit_dir, root, valid_exts, selected_skills, installed_packs)
 
-    # Render project.meta.yaml
+    # Render project.meta.yaml (preserve user customizations in --update mode, only sync version & enabled_extensions)
     meta_example = pack_dir / "project.meta.yaml.example"
-    tpl_text = (generic_tpl / "project.meta.yaml.example").read_text(encoding="utf-8")
-    rendered_meta = _render_project_meta(tpl_text, pid, kit_version, profile, valid_exts)
-    (pack_dir / "project.meta.yaml").write_text(rendered_meta, encoding="utf-8")
+    meta_file = pack_dir / "project.meta.yaml"
+    if (not update) or force or (not meta_file.is_file()):
+        tpl_text = (generic_tpl / "project.meta.yaml.example").read_text(encoding="utf-8")
+        rendered_meta = _render_project_meta(tpl_text, pid, kit_version, profile, valid_exts)
+        meta_file.write_text(rendered_meta, encoding="utf-8")
+    elif update and meta_file.is_file():
+        _merge_project_meta_update(meta_file, kit_version, valid_exts)
     if meta_example.is_file():
         meta_example.unlink()
 
@@ -481,6 +641,8 @@ def bootstrap_repo(
         "pack_rel": f".agents/{pid}",
         "kit_version": kit_version,
         "installed_packs": installed_packs,
+        "installed_skills": selected_skills,
+        "installed_scripts": installed_scripts,
         "enabled_extensions": valid_exts,
         "profile": profile,
         "adapters": adapter_summary,
@@ -495,19 +657,22 @@ def bootstrap_repo(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="一键探测仓库画像并初始化 Agent Workflow Kit 项目包与四端适配层")
+    parser = argparse.ArgumentParser(description="一键探测仓库画像并初始化或增量更新 Agent Workflow Kit 项目包与四端适配层")
     parser.add_argument("--root", default=".", help="目标仓库根目录")
     parser.add_argument("--id", dest="project_id", default=None, help="项目包 ID（默认取目录名）")
     parser.add_argument("--auto", action="store_true", help="自动按仓库画像推荐规则包与扩展")
     parser.add_argument("--packs", default=None, help="逗号分隔规则预设包，如 universal,frontend-ts")
-    parser.add_argument("--ext", default=None, help="逗号分隔启用扩展，如 patrol,ui-parity")
+    parser.add_argument("--ext", default=None, help="逗号分隔启用扩展，如 patrol,ui-parity,web-handoff")
+    parser.add_argument("--skills", default=None, help="逗号分隔通用 Skill（如 all / core / git-commit-pro,arch-de-entropy,ui-parity,web-handoff）")
     parser.add_argument("--mode", choices=("copy", "symlink"), default="copy", help="安装 .agents/kit 方式")
-    parser.add_argument("--force", action="store_true", help="项目包已存在时刷新配置")
+    parser.add_argument("--force", action="store_true", help="项目包已存在时强制刷新配置")
+    parser.add_argument("--update", action="store_true", help="安全增量更新已有项目包（保留既有业务规则、自定义 Skill 与宪法）")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
     packs = [p.strip() for p in args.packs.split(",") if p.strip()] if args.packs is not None else None
     exts = [e.strip() for e in args.ext.split(",") if e.strip()] if args.ext is not None else None
+    skills = [s.strip() for s in args.skills.split(",") if s.strip()] if args.skills is not None else None
 
     try:
         result = bootstrap_repo(
@@ -515,9 +680,11 @@ def main(argv: list[str] | None = None) -> int:
             project_id=args.project_id,
             packs=packs,
             extensions=exts,
+            skills=skills,
             kit_mode=args.mode,
             auto=args.auto or (packs is None),
             force=args.force,
+            update=args.update,
         )
     except (FileExistsError, RuntimeError, OSError, ValueError) as exc:
         OUTPUT.emit(

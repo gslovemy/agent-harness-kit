@@ -67,7 +67,8 @@
 | 3.5 | api-contract（若有） | [ ] | Swagger / 抓包 |
 | 3.6 | i18n register + translate（若有） | [ ] | 事务脚本 + 测试 |
 | 3.7 | perf-check（若有） | [ ] | |
-| 3.8 | Skill 名与 AGENTS 术语表一致 | [ ] | |
+| 3.8 | git-commit-pro / arch-de-entropy（通用） | [ ] | 分层规范提交与显式全仓架构降熵治理 |
+| 3.9 | Skill 名与 AGENTS 术语表一致 | [ ] | |
 
 ---
 

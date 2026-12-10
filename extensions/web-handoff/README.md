@@ -4,5 +4,5 @@
 
 ## 内置脚本（`scripts/`）
 
-- `pack-for-web.mjs`：自动压缩样式、汇总规格与三联拼图并打包接力素材包
-- `apply-handoff.mjs`：从剪贴板或文件解析 `=== FILE: ... ===` 多文件块，白名单路径校验后一键落盘并可选执行验证命令
+- `pack-for-web.mjs`：支持 `--scope` / `--src` / `--doc` / `--allow` / `--check-cmd` 参数化打包规格、源码、差异摘要与三联拼图（兼容 `--lab`）
+- `apply-handoff.mjs`：从剪贴板或文件解析 `=== FILE: ... ===` 多文件块，按 `--allow` 路径白名单与敏感路径护栏校验后一键落盘并执行 `--check-cmd` 验证
