@@ -199,6 +199,8 @@ class EvolveExtendedTests(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, f"{cmd}: {res.stderr}")
                 body = json.loads(res.stdout)
                 self.assertEqual(body["command"], cmd)
+                if cmd == "demote":
+                    self.assertEqual(body["dead_rules"], [])
             self.assertEqual(before, self._rules_bytes(pack))
 
     def test_missing_rules_graceful(self) -> None:

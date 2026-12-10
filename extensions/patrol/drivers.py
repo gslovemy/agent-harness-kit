@@ -47,6 +47,10 @@ on:
     - cron: '{schedule_cron}'
   workflow_dispatch:
 
+concurrency:
+  group: kit-patrol-${{{{ github.ref }}}}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   pull-requests: write
@@ -54,25 +58,48 @@ permissions:
 jobs:
   patrol:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 50
+      - name: Initialize .agents/kit submodule
+        env:
+          KIT_SUBMODULE_TOKEN: ${{{{ secrets.KIT_SUBMODULE_TOKEN }}}}
+        run: |
+          set -euo pipefail
+          if [[ ! -f .agents/kit/extensions/patrol/patrol.py ]]; then
+            if [[ -n "${{KIT_SUBMODULE_TOKEN:-}}" ]]; then
+              AUTH_B64="$(printf 'x-access-token:%s' "$KIT_SUBMODULE_TOKEN" | base64 | tr -d '\\n')"
+              GIT_TERMINAL_PROMPT=0 git -c credential.helper= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${{AUTH_B64}}" submodule update --init --recursive || echo "::warning::未能拉取私有子模块 .agents/kit，请配置 Secrets KIT_SUBMODULE_TOKEN。"
+            else
+              GIT_TERMINAL_PROMPT=0 git -c credential.helper= submodule update --init --recursive || echo "::warning::未能拉取私有子模块 .agents/kit，请配置 Secrets KIT_SUBMODULE_TOKEN。"
+            fi
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Run Kit Patrol ({mode})
         run: |
-          python3 .agents/kit/extensions/patrol/patrol.py run --root . --mode {mode} --create-branch --json > patrol-result.json
-          cat patrol-result.json
+          set -euo pipefail
+          if [[ ! -f .agents/kit/extensions/patrol/patrol.py ]]; then
+            echo "::warning::.agents/kit/extensions/patrol/patrol.py 不可用，跳过本次巡检。"
+            printf '{{"status":"skipped","data":{{"branch":""}}}}\\n' > /tmp/patrol-result.json
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 .agents/kit/extensions/patrol/patrol.py run --root . --mode {mode} --create-branch --json > /tmp/patrol-result.json
+          cat /tmp/patrol-result.json
       - name: Open Pull Request if patrol created a branch
         env:
           GH_TOKEN: ${{{{ secrets.GITHUB_TOKEN }}}}
         run: |
-          BRANCH="$(python3 -c 'import json; d=json.load(open("patrol-result.json")); print(d.get("data",{{}}).get("branch",""))')"
+          set -euo pipefail
+          BRANCH="$(python3 -c 'import json; d=json.load(open("/tmp/patrol-result.json")); print(d.get("data",{{}}).get("branch",""))')"
           if [[ -n "$BRANCH" ]]; then
             git push -u origin "$BRANCH"
-            gh pr create --head "$BRANCH" --title "chore(kit-patrol): periodic rule/skill health upgrade" --body "Automated by agent-workflow-kit patrol (all anti-degradation ratchets passed)." || true
+            gh pr create --head "$BRANCH" --title "chore(kit-patrol): periodic rule/skill health upgrade" --body "Automated by agent-workflow-kit patrol (all anti-degradation ratchets passed)."
           fi
 """
 

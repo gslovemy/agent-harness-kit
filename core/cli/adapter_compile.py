@@ -59,21 +59,50 @@ def parse_rule_source(text: str) -> tuple[dict[str, Any] | None, str]:
     meta: dict[str, Any] = {}
     current_list_key: str | None = None
     block_key: str | None = None
-    block_style: str = ""
+    block_style: str | None = None
+    block_chomp: str = ""
     block_lines: list[str] = []
 
     def _flush_block() -> None:
-        nonlocal block_key, block_style, block_lines
-        if block_key is not None:
-            sep = "\n" if block_style.startswith("|") else " "
-            meta[block_key] = sep.join(line.strip() for line in block_lines if line.strip()).strip()
-            block_key = None
-            block_style = ""
-            block_lines = []
+        nonlocal block_key, block_style, block_chomp, block_lines
+        if block_key is None:
+            return
+        non_empty_indents = [
+            len(ln) - len(ln.lstrip(" ")) for ln in block_lines if ln.strip()
+        ]
+        min_indent = min(non_empty_indents) if non_empty_indents else 0
+        stripped_lines = [
+            ln[min_indent:] if len(ln) >= min_indent else "" for ln in block_lines
+        ]
+        while stripped_lines and not stripped_lines[-1].strip():
+            stripped_lines.pop()
+        if block_style == ">":
+            paragraphs: list[str] = []
+            buf: list[str] = []
+            for ln in stripped_lines:
+                if not ln.strip():
+                    if buf:
+                        paragraphs.append(" ".join(buf))
+                        buf = []
+                else:
+                    buf.append(ln.strip())
+            if buf:
+                paragraphs.append(" ".join(buf))
+            rendered = "\n\n".join(paragraphs)
+        else:
+            rendered = "\n".join(stripped_lines)
+        meta[block_key] = rendered.strip() if block_style == ">" else rendered
+        block_key = None
+        block_style = None
+        block_chomp = ""
+        block_lines = []
 
     for raw in lines[1:end_idx]:
         if block_key is not None:
-            if not raw.strip() or re.match(r"^\s+", raw):
+            if not raw.strip():
+                block_lines.append("")
+                continue
+            if raw[:1] in {" ", "\t"}:
                 block_lines.append(raw)
                 continue
             _flush_block()
@@ -88,13 +117,16 @@ def parse_rule_source(text: str) -> tuple[dict[str, Any] | None, str]:
         if not m:
             continue
         key, val = m.group(1), m.group(2).strip()
+        block_m = re.match(r"^([>|])([+-])?(?:\s+#.*)?$", val)
+        if block_m:
+            block_key = key
+            block_style = block_m.group(1)
+            block_chomp = block_m.group(2) or ""
+            block_lines = []
+            continue
         if not val:
             current_list_key = key
             meta[key] = []
-        elif val in {">", ">-", ">+", "|", "|-", "|+"}:
-            block_key = key
-            block_style = val
-            block_lines = []
         elif val.startswith("[") and val.endswith("]"):
             inner = val[1:-1].strip()
             meta[key] = (

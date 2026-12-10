@@ -125,8 +125,9 @@ def _apply_upgrades_in_workspace(
     for err in scan["degradations"]:
         if "常驻规则" in err or "Skill 体积超标" in err:
             l3_alerts.append(err)
-    for dead in demote.get("dead_rules") or []:
-        l3_alerts.append(f"死规则候选（零命中）: {dead['id']} — 需人工确认退役")
+    if (demote.get("journal_files") or 0) >= 2:
+        for dead in demote.get("dead_rules") or []:
+            l3_alerts.append(f"死规则候选（零命中）: {dead['id']} — 需人工确认退役")
     for rule_m in measure.get("rules") or []:
         if rule_m.get("trend") == "up":
             l3_alerts.append(f"后验复发率上升: {rule_m['id']} ({rule_m['before']}→{rule_m['after']}) — 建议复核规则有效性")
@@ -308,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
     p_dis.add_argument("--driver", choices=("github-actions", "local-launchd", "git-hook"), required=True)
     p_dis.add_argument("--launchd-dir", default=None)
 
-    sub.add_parser("status", parents=[common])
+    p_st = sub.add_parser("status", parents=[common])
+    p_st.add_argument("--launchd-dir", default=None)
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
 
@@ -320,11 +322,14 @@ def main(argv: list[str] | None = None) -> int:
         patrol_cfg = meta.get("patrol", {})
 
         if args.cmd == "status":
+            launchd_dir = Path(args.launchd_dir) if args.launchd_dir else (Path.home() / "Library/LaunchAgents")
+            launchd_plist = launchd_dir / f"com.kit.patrol.{info['project_id']}.plist"
             data = {
                 "project_id": info["project_id"],
                 "patrol_config": patrol_cfg,
                 "drivers": {
                     "github-actions": (root / ".github/workflows/kit-patrol.yml").is_file(),
+                    "local-launchd": launchd_plist.is_file(),
                     "git-hook": (root / ".git/hooks/post-merge").is_file()
                     and DRIVERS.HOOK_START in (root / ".git/hooks/post-merge").read_text(encoding="utf-8", errors="ignore"),
                 },
