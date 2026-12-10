@@ -1,114 +1,142 @@
-# Agent Workflow Kit（通用骨架）
+# Agent Workflow Kit
 
-与业务无关的可复用 AI 工程化骨架。任意项目：**复制 kit → 新建项目包 → 按清单补全**。人读总览见仓库 [doc/ai-engineering-quickstart.md](../../doc/ai-engineering-quickstart.md)。
+**简体中文** | [English](README.en.md)
 
-## 三层结构
+![Agent Workflow Kit](docs/images/01-hero-toolkit.jpg)
 
-```text
-.agents/
-├── kit/                      ← 本目录：通用，跨项目/version 独立演进
-├── <project-id>/             ← 项目包：规则 / skill / agent / 密钥占位（如 noah-app）
-└── README.md                 ← 命名空间说明
+> **跨技术栈、可验证的 AI 工程工作流骨架**——一套与具体业务、前后端语言完全解耦的开源 AI 研发底座。
+> 无论你的仓库是 **Python（FastAPI / Django / Flask）**、**Go**、**Node.js / TypeScript（React / Vue / Next / Vite）**，还是 **Flutter**，都可以通过同一套机制完成规范沉淀、四端统一适配、确定性质量门禁与防劣化巡检。
 
-仓库根/
-├── AGENTS.md                 ← 项目宪法（每个仓库一份）
-├── scripts/ai-gates/         ← 从 kit 安装；analyze_cmd 在项目包 meta
-└── scripts/ai-config/        ← 薄壳；resolve_pack.py 是 shim
-```
+📖 **深度技术解析**：[《Agent Workflow Kit 深度解析：一键安装、按需加载、法庭裁决与防劣化飞轮》](docs/agent-workflow-kit-guide.md)
 
-| 层 | 路径 | 谁维护 | 迁移 |
-|----|------|--------|------|
-| **Kit** | `.agents/kit/` | 平台 / 多项目共用 | submodule 或 periodic copy |
-| **项目包** | `.agents/<project-id>/` | 单仓库团队 | `export_ai_config.sh` 整包 |
-| **工具薄壳** | `.cursor/` `.claude/` `CLAUDE.md` | 脚本生成，禁止手改 | `link_adapters.sh` |
+---
 
-Cursor / Claude Code / Codex 均读 **根 `AGENTS.md` + 项目包**；kit 供对照与新建项目，不直接链到工具目录。
+## 核心工程理念
 
-## Kit 功能目录
+- **一键安装（两步分工）**：第 1 步纯标准库 CLI 约 **0.5 秒**零 Token 完成技术栈画像、通用骨架铺设与 Git 修复热点雷达；第 2 步由内置 `kit-supplement` Skill 引导 AI 精读热点源码，补齐真正贴合业务的 Rule / Skill / 静态门禁。
+- **单真源驱动四端薄壳**：所有规范只维护在 `.agents/<project-id>/`，由脚本统一编译同步给 **Antigravity、Cursor、Claude Code、Codex**，彻底杜绝多端配置漂移。
+- **按需加载与 Token 预算红线**：Track B Rule 默认 `on_demand` 按路径触发，Track C 薄壳 Skill 强制 `SKILL.md ≤ 4 KB`（细节拆入 `references/`），并由 `token_budget_gate.py` 硬卡上下文体积。
+- **“法庭裁决”式确定性门禁**：A 层静态正则（仅扫 Diff `+` 行零误伤存量）+ B 层 Diff-aware CI + C 层 LLM 语义审查，配合只读 `Scout → Plan`（L0～L3 风险分级）在编码前刹车。
+- **飞轮进化与防劣化棘轮**：通过 `C → A` 飞轮（`evolve_propose.py`）将反复出现的问题沉淀为带 Benchmark 的静态门禁；配合 `patrol` 周期巡检与四道防劣化硬棘轮（含盲测退步自动回滚、死规则 `demote` 退役），让研发规范只进不退。
+- **Git 洋葱分层提交**：内置 `git-commit-pro` 规范，按依赖顺序由内向外分层提交并附真实验证证据。
 
-Kit 按稳定性和可选性拆成三层：
+---
+
+## 仓库三层架构
+
+接入业务仓库后的标准结构：
 
 ```text
-kit/
-├── core/                 稳定基础协议
-│   ├── project.meta schema
-│   ├── gate CLI
-│   ├── pack resolver
-│   └── adapter contract
-├── extensions/           可选能力
-│   ├── sdlc-trace
-│   ├── evolution
-│   ├── benchmarks
-│   ├── metrics
-│   └── review-orchestration
-└── templates/            新项目模板
-    ├── Flutter
-    ├── TypeScript
-    ├── Python
-    └── generic
+<your-repo>/
+├── AGENTS.md                   # 项目总控宪章与 SSOT 路由表（唯一索引入口）
+├── CLAUDE.md                   # 薄壳入口（@AGENTS.md，脚本生成）
+├── .agents/
+│   ├── kit/                    # 1. 通用骨架层：跨仓库复用，独立升级
+│   ├── <project-id>/           # 2. 项目包真源：rules / skills / agents / constitution / benchmarks / evolution
+│   └── rules/, skills/         # 3. Antigravity 薄壳适配层（脚本编译，勿手改）
+├── .cursor/                    # 3. Cursor 薄壳适配层（.mdc 规则与软链，勿手改）
+├── .claude/                    # 3. Claude Code 薄壳适配层（勿手改）
+└── scripts/ai-gates/, ai-config/
 ```
 
-功能目录的机器可读定义见 [`kit.layout.json`](kit.layout.json)。旧的 `scripts/`、`benchmarks/` 等路径暂时保留为兼容来源；`project-pack.template/` 是指向 `templates/generic/` 的兼容软链接。
+Kit 仓库自身的模块化结构（详见 [`kit.layout.json`](kit.layout.json)）：
 
-## 兼容目录
-
-| 路径 | 内容 |
-|------|------|
-| `core/` | 稳定协议、契约和 CLI |
-| `extensions/` | 可选能力的边界与来源 |
-| `templates/` | Flutter / TypeScript / Python / generic 新项目模板 |
-| `docs/` | 方法论：零件说明书 kit-parts、Review 三层、risk_tier、进化、架构 |
-| `schemas/` | ScoutBrief / PlanSpec YAML 契约 |
-| `skills/` | 通用 skill 骨架（`feature-pipeline` / `bug-triage` / `qa-handoff` / `evolve-gates` / `git-commit-pro` / `arch-de-entropy` / `ui-parity` / `web-handoff` / `kit-*`） |
-| `agents/` | 通用 subagent（scout / planner） |
-| `hooks/` | 可参数化 hook 模板 |
-| `constitution.rules.json.example` | 门禁规则 JSON 模板（项目包拷贝为 `constitution.rules.json`） |
-| `benchmarks/` | mini-benchmark 说明 |
-| `SUBMODULE.md` | submodule / tarball 接入 |
-| `scripts/ai-gates/` | constitution_scan 安装说明 |
-| `project-pack.template/` | **指向 `templates/generic/` 的兼容软链接** |
-
-## 导出 / Submodule
-
-独立仓：https://github.com/gslovemy/agent-workflow-kit
-
-```bash
-./scripts/ai-config/export_kit.sh          # tarball → 其它仓库
-git submodule add git@github.com:gslovemy/agent-workflow-kit.git .agents/kit
-# 详见 SUBMODULE.md
+```text
+agent-workflow-kit/
+├── core/                       # 稳定基础协议：JSON Schema、跨工具契约与零依赖 Python CLI
+├── extensions/                 # 可插拔扩展：patrol / sdlc-trace / evolution / benchmarks / metrics / review-orchestration / web-handoff / ui-parity(仅前端按需)
+├── templates/                  # 多语言与预设包模板：generic / Python / TypeScript / Flutter / packs/{universal,frontend-ts}
+├── skills/                     # 通用薄壳 Skill（feature-pipeline / bug-triage / qa-handoff / evolve-gates / git-commit-pro / arch-de-entropy / kit-* 等）
+├── agents/ & schemas/          # 只读侦察（scout）与规划（planner）人设及 YAML 契约
+└── docs/                       # 架构、审查三层、风险分级、版本记忆、有界进化与深度指南
 ```
 
-## 新项目（v0.5 一键生成 & 跨项目同步）
+---
+
+## 5 分钟快速上手
+
+### 1. 一键安装或增量更新到任意目标项目
 
 ```bash
-# 0. 从本 Kit 仓一键安装或增量同步到任意其他仓库（推荐入口）
-./scripts/install_to_project.sh /path/to/my-app
-./scripts/install_to_project.sh /path/to/my-app --skills all --ext patrol,ui-parity,web-handoff
-./scripts/install_to_project.sh /path/to/old-app --update --skills git-commit-pro,arch-de-entropy
+# 从本 Kit 仓一键安装到目标项目（自动探测技术栈与推荐包）
+./scripts/install_to_project.sh /path/to/your-project
 
-# 1. 目标仓内：一键探测仓库画像、生成项目包 + AGENTS.md + 四端薄壳（Antigravity/Cursor/Claude/Codex）并过门禁自检
+# 安装全部通用 Skill 与按需扩展（如 patrol、web-handoff；ui-parity 仅前端场景启用）
+./scripts/install_to_project.sh /path/to/your-project --skills all --ext patrol,web-handoff
+
+# 已有项目安全增量更新（保留业务自定义规则、Skill 与宪法）
+./scripts/install_to_project.sh /path/to/your-project --update
+```
+
+也可以通过 Git Submodule 引入 `.agents/kit`（详见 [`SUBMODULE.md`](SUBMODULE.md)）：
+
+```bash
+git submodule add https://github.com/gslovemy/agent-workflow-kit.git .agents/kit
 python3 .agents/kit/core/cli/bootstrap.py --root . --auto
-
-# 2. 一键扫描规范缺口、按 A(静态正则)/B(按需Rule)/C(薄壳Skill) 三轨补充并同步四端薄壳
-python3 .agents/kit/core/cli/supplement.py scan --root .
-python3 .agents/kit/core/cli/supplement.py scaffold --root . --track C --id my-skill --desc "..."
-python3 .agents/kit/core/cli/supplement.py apply --root .
-
-# 3. 可插拔周期性巡检与防劣化自升级（默认关闭，不依赖 Antigravity 定时任务，按需启停）
-python3 .agents/kit/extensions/patrol/patrol.py run --root . --mode report_only
-python3 .agents/kit/extensions/patrol/patrol.py enable --root . --driver github-actions   # 或 local-launchd / git-hook
-python3 .agents/kit/extensions/patrol/patrol.py disable --root . --driver github-actions
 ```
 
-传统分步方式同样保持兼容（详见 [docs/portability.md](docs/portability.md)）。
+### 2. 三轨自动扫描与业务规范补全
 
-## 与 noah-app 的关系
+```bash
+# 扫描依赖漂移与 Git 高频 fix 热点（自动过滤 doc/.agents 噪声）
+python3 .agents/kit/core/cli/supplement.py scan --root . --json
 
-- **noah-app** 是 kit 的 Flutter 交易 App **实例化**；skill 名带 `noah-` 前缀、rules 含资金/行情等领域规则。
-- kit 内 skill 用中性名（`feature-pipeline`）；项目包可 fork 重命名或 extends 引用 kit 文档。
-- 改 kit 不自动改 noah-app；项目包 `PROJECT-CHECKLIST.md` 记录与 kit 的差异与同步点。
-- 平台化接口、自动迁移、兼容矩阵和按需上下文入口见仓库 [doc/kit-platform.md](../../doc/kit-platform.md)。
+# A 轨：静态正则门禁候选 + Benchmark 用例（审阅后写入 constitution.rules.json 生效）
+python3 .agents/kit/core/cli/supplement.py scaffold --root . --track A --id no-ts-ignore \
+  --desc "禁止新增 @ts-ignore" --pattern '@ts-ignore' --seed-line '// @ts-ignore' \
+  --seed-file 'src/app.ts' --path-glob 'src/**/*.ts' --json
 
-## 版本
+# B 轨：按需触发 Rule（自动写入 globs）
+python3 .agents/kit/core/cli/supplement.py scaffold --root . --track B --id guard-core-module \
+  --desc "核心业务模块防复发约束" --globs 'src/core/**/*.ts' --json
 
-Kit 语义版本见 `kit/VERSION`（仅 kit 自身变更时 bump）。
+# C 轨：薄壳 Skill（<= 4 KB + references + test-prompts）
+python3 .agents/kit/core/cli/supplement.py scaffold --root . --track C --id release-checklist \
+  --desc "版本发布前验收闭环" --json
+
+# 一键校验并同步 AGENTS.md、rule-tiers 与四端薄壳
+python3 .agents/kit/core/cli/supplement.py apply --root . --json
+```
+
+> 💡 **最佳实践**：第 1 步 `bootstrap` 完成后，在你的 AI IDE 中直接触发内置 **`kit-supplement`** Skill，让 AI 顺着 `scan` 标出的高频 fix 热点精读业务源码，自动起草并填充业务专属 Rule / Skill 与门禁。
+
+### 3. 运行确定性门禁与可插拔巡检
+
+```bash
+# 契约、Token 预算、四端适配器与增量质量门禁
+python3 .agents/kit/core/cli/contract_gate.py --root . --json
+python3 .agents/kit/core/cli/token_budget_gate.py --root . --json
+python3 .agents/kit/core/cli/check_adapters.py --root . --json
+./.agents/kit/scripts/ai-gates/quality_gate.sh --skip-analyze --json
+./.agents/kit/scripts/ai-gates/run_benchmarks.sh
+
+# （可选）周期性巡检与防劣化棘轮（默认关闭，支持 github-actions / local-launchd / git-hook）
+python3 .agents/kit/extensions/patrol/patrol.py run --root . --mode report_only
+python3 .agents/kit/extensions/patrol/patrol.py enable --root . --driver github-actions
+```
+
+---
+
+## 核心文档导航
+
+| 文档 | 说明 |
+| :--- | :--- |
+| [docs/agent-workflow-kit-guide.md](docs/agent-workflow-kit-guide.md) | 跨技术栈深度解析文章（含手绘架构与流程配图） |
+| [docs/architecture.md](docs/architecture.md) | 三层分离架构、职责边界与数据流 |
+| [docs/kit-parts.md](docs/kit-parts.md) | Kit 各目录零件说明书 |
+| [docs/review-layers.md](docs/review-layers.md) | 审查三层（A / B / C）与 `C → A` 强飞轮 |
+| [docs/evolution.md](docs/evolution.md) | 有界自我进化与死规则退役机制 |
+| [docs/version-memory.md](docs/version-memory.md) | 三层版本记忆、ADR 决策与按需切片召回 |
+| [docs/portability.md](docs/portability.md) | 跨语言仓库迁移与可移植性约定 |
+| [core/README.md](core/README.md) & [extensions/README.md](extensions/README.md) | 稳定协议边界与可插拔扩展说明 |
+
+---
+
+## 运行测试与版本
+
+```bash
+# 运行仓库全套单元测试（纯 Python 标准库，零外部依赖）
+python3 -m unittest discover -s scripts/ai-gates/tests -p 'test_*.py'
+```
+
+Kit 语义版本定义在 [`VERSION`](VERSION) 文件中，与目标项目包的 `project.meta.yaml` 联动校验。
