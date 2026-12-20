@@ -20,7 +20,7 @@ Exit codes:
   1  存在断链(spec↔plan↔test↔diff 任一断点)
   2  用法/IO 错误(缺文件、坏 JSON、缺 req_id 等)
 
-stdlib only. 约定与命名细则见 .agents/kit/substrate/trace/req-id-convention.md。
+stdlib only. 约定与命名细则见 .agents/kit/docs/specs/substrate/trace/req-id-convention.md。
 """
 from __future__ import annotations
 

@@ -44,7 +44,7 @@
   (plan schema 已放行该字段)。
 - 规划(蓝图):高危改动(资金/2FA/状态机)的 plan 卡**须**挂 `decision_ref`,由
   `trace_gate.py --require-decision-tier L3 --decisions-dir doc/decisions` 强制校验
-  (见 [version-memory.md](../../docs/version-memory.md))。
+  (见 [version-memory.md](../../../version-memory.md))。
 - 散落在 `AGENTS.md` 的历史「为什么」应逐步沉淀为 ADR,宪法只留可门禁化的**规则**,
   「为什么」归 ADR。
 

@@ -2,7 +2,7 @@
 
 在目标仓库执行 `arch-de-entropy` 时，建议在独立工作目录（例如 `.agents/de-entropy/`，或由项目包指定的治理目录）维护以下 4 份产物。
 
-> **关于 ADR（架构决策记录）**：直接遵循 Kit 既有约定 `.agents/kit/substrate/decisions/adr-convention.md` 与 `.agents/kit/substrate/decisions/ADR-template.md`，统一存放在项目约定的决策目录（如 `doc/decisions/`），不另建冲突模板。
+> **关于 ADR（架构决策记录）**：直接遵循 Kit 既有约定 `.agents/kit/docs/specs/substrate/decisions/adr-convention.md` 与 `.agents/kit/docs/specs/substrate/decisions/ADR-template.md`，统一存放在项目约定的决策目录（如 `doc/decisions/`），不另建冲突模板。
 
 ---
 

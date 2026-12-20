@@ -7,7 +7,7 @@
 ## 术语:req_id 与任务卡 T*
 
 - **`req_id`**(如 `R-PROFILE-VIP-THEME` 或 Meegle 单号 `R-12345`):一个**需求**的全局唯一
-  主键,整条追溯链的根。命名规则见 [`../substrate/decisions/adr-convention.md`] 与 spec。
+  主键,整条追溯链的根。命名规则见 [`specs/substrate/decisions/adr-convention.md`](specs/substrate/decisions/adr-convention.md) 与 spec。
 - **任务卡 `T1/T2/T3…`**:Plan 阶段把一个 `req_id` 拆成的**可独立交付、可独立定风险**的
   子任务(`T`=Task,顺序递增),落在 `plan.json` 的 `cards[]`。每张卡带 `risk_tier` 与
   (高危时)`decision_ref`。`change-manifest` 把每个改动文件挂到某张卡,`trace_gate` 据此
@@ -45,7 +45,7 @@
 ② Coding 完    change-manifest 生成（diff → 卡号映射）
                └─ trace_gate 校验每个改动文件都挂了卡、L3 卡挂了 ADR
 
-③ 提测前       派生数据全部重算一遍，门禁绿才放行（noah-qa-handoff）
+③ 提测前       派生数据全部重算一遍，门禁绿才放行（`qa-handoff`）
 
 ④ 改代码后 ★   不手动同步！在 pre-commit / pre-push 钩子里自动重跑
                release_manifest + context_index

@@ -1,7 +1,7 @@
 # 支柱三 · 注意力经济学（落地）
 
 > 蓝图 §4 的可执行版。Agent 产出量大到**逐条人审不可行**，必须把人的注意力当**预算**分配。
-> 门禁实现：`scripts/ai-gates/attention_gate.py`；契约：`.agents/kit/pillars/attention.schema.json`。
+> 门禁实现：`scripts/ai-gates/attention_gate.py`；契约：`.agents/kit/docs/specs/pillars/attention.schema.json`。
 > 数据底座：支柱二 `scripts/ai-gates/metrics.py` 的 `trust[].score`（见 `metrics.schema.json`）。
 
 ## 分配公式

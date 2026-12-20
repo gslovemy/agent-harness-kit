@@ -29,7 +29,7 @@
 | `chore` | 构建、依赖、CI 配置与工具链维护 |
 
 - `<scope>`：精确指向影响域（如 `auth`、`billing`、`cli`、`ui`、`skills`）。
-- 若仓库启用了 Kit 需求追溯链（`.agents/kit/substrate/trace/req-id-convention.md`），可在标题或正文补充 `[T-卡号]` 与 `R-需求号`。
+- 若仓库启用了 Kit 需求追溯链（`.agents/kit/docs/specs/substrate/trace/req-id-convention.md`），可在标题或正文补充 `[T-卡号]` 与 `R-需求号`。
 
 ## 2. 洋葱分层提交示例
 

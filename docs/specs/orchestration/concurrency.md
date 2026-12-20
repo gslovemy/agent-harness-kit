@@ -1,6 +1,6 @@
 # 并发协调 · 多 Agent 并行进主干（通用）
 
-> 对应蓝图 [`ai-sdlc-blueprint.md`](../docs/ai-sdlc-blueprint.md) §5.2。未来最痛的不是「AI 写不出」，
+> 对应蓝图 [`ai-sdlc-blueprint.md`](../archive/ai-sdlc-blueprint.md) §5.2。未来最痛的不是「AI 写不出」，
 > 而是**多个 Agent 并行产出如何协调进主干**。本文把五个问题各自的机制写清，并给出 kit 侧
 > 的确定性脚手架 [`scripts/ai-gates/merge_queue.py`](../../../scripts/ai-gates/merge_queue.py)
 > 如何用 `blast_radius` 串行化合并。

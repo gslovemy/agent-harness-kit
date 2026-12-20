@@ -33,12 +33,12 @@
 ```bash
 # 规范演进史：diff 工作区与上一提交的规则，投影成 markdown 段
 python3 scripts/ai-gates/constitution_changelog.py \
-  --file .agents/noah-app/constitution.rules.json \
+  --file .agents/<project-id>/constitution.rules.json \
   --from HEAD~1 --to WORKTREE --md CONSTITUTION-CHANGELOG.md
 
 # 机器可读 diff（供门禁/晋升评审）
 python3 scripts/ai-gates/constitution_changelog.py \
-  --file .agents/noah-app/constitution.rules.json --json
+  --file .agents/<project-id>/constitution.rules.json --json
 ```
 
 产出 `{added, removed, changed[id,fields], old_version, new_version}`——**只报 id 与变更字段**,

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Spec lint — validate a spec.json against the AI-SDLC stage-1 handoff contract.
 
-stdlib only. See .agents/kit/substrate/spec/spec.schema.json for the shape and
+stdlib only. See .agents/kit/docs/specs/substrate/spec/spec.schema.json for the shape and
 doc/ai-sdlc-blueprint.md §5.1 / §7 for the contract:
   阶段1「需求」handoff:spec 必须有验收标准 + 风险面;资金域(domain 含 finance)必须带 NFR。
 

@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit test suite (Python stdlib, zero external deps)
+        run: python3 -m unittest discover -s scripts/ai-gates/tests -p 'test_*.py' -v
+      - name: Check skill token budgets & documentation links
+        run: python3 core/cli/token_budget_gate.py --root . --kit-self --json
+      - name: Run compatibility contract suite
+        run: python3 core/cli/compatibility.py --root . --json

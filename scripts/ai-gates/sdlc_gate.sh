@@ -2,7 +2,7 @@
 # AI-SDLC 追溯门禁编排：对每个 SDLC 需求产物跑 spec_lint + plan_validate + trace_gate。
 # 非破坏式：无 SDLC 产物则跳过（退 0），采用工作流前不影响现有提交/CI。
 #
-# 产物约定（见 .agents/<pack>/sdlc/ 或 kit substrate/sdlc-artifacts.md）：
+# 产物约定（见 .agents/<pack>/sdlc/ 或 kit docs/specs/substrate/sdlc-artifacts.md）：
 #   <sdlc_dir>/<req_id>/{spec.json, plan.json, test-cases.json}
 #   - 仅 spec.json：只跑 spec_lint
 #   - 齐 spec+plan+test-cases：追加 plan_validate（含追溯）+ trace_gate

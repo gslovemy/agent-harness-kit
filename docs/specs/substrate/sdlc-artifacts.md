@@ -8,12 +8,12 @@
 
 ```text
 .agents/<pack>/sdlc/<req_id>/
-  ├─ spec.json          # 阶段1 产物(必需),schema: kit/substrate/spec/spec.schema.json
-  ├─ plan.json          # 阶段2 产物,schema: kit/substrate/schemas/plan.schema.json
-  └─ test-cases.json    # 阶段2 用例草案,schema: kit/substrate/schemas/test-cases.schema.json
+  ├─ spec.json          # 阶段1 产物(必需),schema: docs/specs/substrate/spec/spec.schema.json
+  ├─ plan.json          # 阶段2 产物,schema: docs/specs/substrate/schemas/plan.schema.json
+  └─ test-cases.json    # 阶段2 用例草案,schema: docs/specs/substrate/schemas/test-cases.schema.json
 ```
 
-noah 实例:`.agents/noah-app/sdlc/<req_id>/`。`req_id` 全链路逐字相等(见 `kit/substrate/trace/req-id-convention.md`)。
+示例:`.agents/<project-id>/sdlc/<req_id>/`。`req_id` 全链路逐字相等(见 `docs/specs/substrate/trace/req-id-convention.md`)。
 
 ## 门禁如何强制(非破坏式)
 

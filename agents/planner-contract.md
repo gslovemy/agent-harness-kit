@@ -19,8 +19,8 @@ readonly: true
 
 ## 必读
 
-- `.agents/kit/substrate/schemas/plan.schema.json`
-- `.agents/kit/substrate/schemas/test-cases.schema.json`
+- `.agents/kit/docs/specs/substrate/schemas/plan.schema.json`
+- `.agents/kit/docs/specs/substrate/schemas/test-cases.schema.json`
 - `.agents/kit/docs/risk-tier.md`（若无则据蓝图 §4 风险档判定）
 - 项目 routing / 高危 rules（资金/2FA 面）
 

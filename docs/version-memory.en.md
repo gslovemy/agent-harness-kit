@@ -75,7 +75,7 @@ Artifact `releases/vX.Y.Z.json` (**committed to repo as the version memory SSOT*
 
 ## Decision-Level: ADR
 
-Conventions and templates are in [`../substrate/decisions/adr-convention.md`](../substrate/decisions/adr-convention.md).
+Conventions and templates are in [`specs/substrate/decisions/adr-convention.md`](specs/substrate/decisions/adr-convention.md).
 In short: irreversible or high-cost technical choices (currency rounding, state machines, dependencies, architecture switches) get a one-page `ADR-NNN.md` containing "Context / Decision / Rationale / Rejected Alternatives / Affected `req_id`s", back-referenced by the corresponding `req_id`.
 
 ## Enforcing ADRs on High-Risk Changes: `trace_gate --require-decision-tier`
@@ -110,10 +110,10 @@ Outputs slice JSON: `{query, symbol_count, symbols[], version_memory[], decision
 - `version_memory`: Releases and commits in `releases/*.json` touching that module/req (time-dimension recall — answer "what changed in the payment module over the last few releases" in seconds without reading thousands of log lines). Relies on the per-commit `modules` field recorded by `release_manifest`.
 - `decisions`: ADRs under `doc/decisions/` whose body mentions that req/module.
 
-The `noah-scout` subagent should consume this slice to build small, accurate context rather than scanning everything from scratch each time.
+The `scout` subagent should consume this slice to build small, accurate context rather than scanning everything from scratch each time.
 
 > Hit ranking algorithms (inverted index / scoring + top-K / time decay / vector fallback, plus current vs. planned) are documented in
-> [`../pillars/context/retrieval-algorithm.md`](../pillars/context/retrieval-algorithm.md).
+> [`specs/pillars/context/retrieval-algorithm.md`](specs/pillars/context/retrieval-algorithm.md).
 > Currently `--slice` uses binary matching (returns all hits); scoring/top-K is a planned spec.
 
 ## Syncing Data After Code Changes? — Derived vs. Authored Facts

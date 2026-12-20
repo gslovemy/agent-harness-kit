@@ -53,7 +53,7 @@
           "enum": ["L0", "L1", "L2", "L3"]
         },
         "decision_ref": {
-          "description": "决策记录引用（ADR-<编号>），如 ADR-0007；可单串或列表。高危档（默认 L3，见 trace_gate --require-decision-tier）须挂，指向 doc/decisions/ 下存在的 ADR-*.md。约定见 substrate/decisions/adr-convention.md。",
+          "description": "决策记录引用（ADR-<编号>），如 ADR-0007；可单串或列表。高危档（默认 L3，见 trace_gate --require-decision-tier）须挂，指向 doc/decisions/ 下存在的 ADR-*.md。约定见 docs/specs/substrate/decisions/adr-convention.md。",
           "oneOf": [
             { "type": "string", "minLength": 1 },
             { "type": "array", "items": { "type": "string", "minLength": 1 } }

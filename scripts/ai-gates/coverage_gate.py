@@ -5,7 +5,7 @@
 **用例质量**——防 AI 生成的用例镜像代码而非验证规格(同义反复)。两把尺:
   ① 覆盖增量:新增/改动文件的行覆盖率 < 阈值(默认 0.8)→ 失败(新代码没被测到)。
   ② 变异得分:killed/total < 阈值(默认 0.6)→ 失败(用例杀不死变异 = 断言太弱)。
-说明见 .agents/kit/substrate/testing/test-quality.md。
+说明见 .agents/kit/docs/specs/substrate/testing/test-quality.md。
 
 读一份「覆盖/变异报告」JSON(schema 见下),按阈值判定。报告缺失时**优雅跳过**
 (退 0)——因为工作流尚未采用时无对象可判,这是**过渡态**;采用后应传

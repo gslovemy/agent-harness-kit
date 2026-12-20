@@ -76,7 +76,7 @@
 
 | # | 项 | 状态 | 文件 |
 |---|-----|------|------|
-| 4.1 | scout | [ ] | `agents/scout.md` 或 `noah-scout.md` |
+| 4.1 | scout | [ ] | `agents/scout.md` 或 `<project>-scout.md` |
 | 4.2 | planner | [ ] | `agents/planner.md` |
 | 4.3 | 专科 translator（若有） | [ ] | 如 i18n-translator |
 

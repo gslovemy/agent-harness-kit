@@ -35,7 +35,7 @@ description: >-
 | :--- | :--- | :--- |
 | **阶段 0：基线建图** | 理解业务/约束/测试，建架构图、依赖图、状态所有权图、重复/偏离清单与任务池 | [artifacts.template.md](references/artifacts.template.md) |
 | **12 域逐域排查** | 覆盖 UI、领域、契约、状态、存储、配置、错误、日志、权限、边界、工具链 | [audit-domains.md](references/audit-domains.md) |
-| **持续闭环** | 扫描 → 查偏离 → 析调用方 → 选最低总复杂度方案 → 基线测试 → 完整迁移 → 删旧实现 → 独立复审 → 验证 → 防回归 → 记录并继续 | 本表 + ADR（`.agents/kit/substrate/decisions/adr-convention.md`） |
+| **持续闭环** | 扫描 → 查偏离 → 析调用方 → 选最低总复杂度方案 → 基线测试 → 完整迁移 → 删旧实现 → 独立复审 → 验证 → 防回归 → 记录并继续 | 本表 + ADR（`.agents/kit/docs/specs/substrate/decisions/adr-convention.md`） |
 
 ## 4. 禁止事项与停止条件
 

@@ -1,7 +1,7 @@
 # Golden Paths — 场景裁剪通用框架（kit）
 
-> 通用骨架,**不含任何业务/项目文案**。项目包在 `project-pack/scenarios/` 里按本框架把自己的 skill 填成实例矩阵(noah 实例见 `.agents/noah-app/scenarios/matrix.md`)。
-> 对标:Spotify golden paths、Google golden path。配套阶段定义见蓝图 [`ai-sdlc-blueprint.md`](../../../doc/ai-sdlc-blueprint.md) §5.1(阶段=验证契约)、§6(场景矩阵)。
+> 通用骨架,**不含任何业务/项目文案**。项目包在 `.agents/<project-id>/scenarios/` 里按本框架把自己的 skill 填成实例矩阵。
+> 对标:Spotify golden paths、Google golden path。配套阶段定义见蓝图 [`ai-sdlc-blueprint.md`](../archive/ai-sdlc-blueprint.md) §5.1(阶段=验证契约)、§6(场景矩阵)。
 
 ## 1. 为什么要场景裁剪
 

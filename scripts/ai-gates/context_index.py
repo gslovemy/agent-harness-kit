@@ -4,7 +4,7 @@
 支柱一 · 上下文与记忆 的"代码语义索引"接口的一个**确定性 CLI 实现**。
 这是 code↔code 的确定性件,**不是 MCP**:调用方(Scout / 编码复用检测 / 新鲜度门禁)
 要的是速度、可测、编译期外的稳定退出码。定位与契约见
-`.agents/kit/pillars/context/index-interface.md` 与 `mcp-boundary.md`。
+`.agents/kit/docs/specs/pillars/context/index-interface.md` 与 `mcp-boundary.md`。
 
 做什么:
   - 扫 lib/**/*.dart(或 --glob 指定),用**正则**(不装 AST 依赖)抽取"可复用件"信号:

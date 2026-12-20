@@ -2,7 +2,7 @@
 
 > 归属:`.agents/kit`(kit 定接口,项目选实现)。呼应蓝图
 > `doc/ai-sdlc-blueprint.md` §2「支柱一 · 上下文与记忆」的"代码语义索引"能力。
-> 本文只定**契约**;noah-app 的参考实现是 `scripts/ai-gates/context_index.py`。
+> 本文只定**契约**;参考实现是 `scripts/ai-gates/context_index.py`。
 
 ## 定位:这是确定性 CLI 接口,不是 MCP
 

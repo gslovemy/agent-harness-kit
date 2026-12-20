@@ -1,6 +1,6 @@
 # 阶段（显式）· 设计稿转 UI
 
-> 蓝图 §6 把 design-to-UI 作为一条场景;本文把它**提升为显式研发阶段**——UI 密集的移动 App 里,"按稿还原 + 真机对稿"是一等活动,不该糊进"编码"。可迁移框架,noah 实例见 `noah-app/scenarios/matrix.md` 与 skill `noah-design-to-ui`。
+> 蓝图 §6 把 design-to-UI 作为一条场景;本文把它**提升为显式研发阶段**——UI 密集的移动 App 里,"按稿还原 + 真机对稿"是一等活动,不该糊进"编码"。可迁移框架,业务项目可在 `.agents/<project-id>/scenarios/matrix.md` 中实例化。
 
 ## 为什么显式成阶段
 

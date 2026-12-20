@@ -1,7 +1,7 @@
 # MCP 清单与适用边界(Context 支柱 · 可迁移)
 
 > 归属:`.agents/kit`。呼应 `doc/ai-sdlc-blueprint.md` §2「MCP 的适用边界」。
-> noah-app 的实际 MCP 清单在项目包 `.agents/noah-app/mcp.plugin.json`(本文不改它,
+> 实际 MCP 清单放在各项目包 `.agents/<project-id>/mcp.plugin.json`(本文不改它,
 > 只给**判据**与**条目结构示例**)。
 
 ## 一条判据:调用方是不是 LLM/Agent

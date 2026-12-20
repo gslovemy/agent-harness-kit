@@ -83,7 +83,7 @@ python3 scripts/ai-gates/release_manifest.py --version 1.2.0 --stdout --json
 
 ## 决策级:ADR
 
-约定与模板见 [`../substrate/decisions/adr-convention.md`](../substrate/decisions/adr-convention.md)。
+约定与模板见 [`specs/substrate/decisions/adr-convention.md`](specs/substrate/decisions/adr-convention.md)。
 一句话:不可逆/高代价的技术选择(资金舍入、状态机、依赖、架构切换)落一页 `ADR-NNN.md`,
 含「背景 / 决策 / 理由 / 被否方案 / 影响 req_id」,并由相关 `req_id` 反向引用。
 
@@ -122,10 +122,10 @@ python3 scripts/ai-gates/context_index.py --slice \
   记录的每 commit `modules` 字段。
 - `decisions`:`doc/decisions/` 下正文提及该 req/模块的 ADR。
 
-`noah-scout` 子代理应消费此切片,组小而准的上下文,而不是每次从零全量扫。
+`scout` 子代理应消费此切片,组小而准的上下文,而不是每次从零全量扫。
 
 > 命中排序算法(倒排索引 / 打分 score + top-K / 时间衰减 / 向量兜底,及现状 vs 待实现)见
-> [`../pillars/context/retrieval-algorithm.md`](../pillars/context/retrieval-algorithm.md)。
+> [`specs/pillars/context/retrieval-algorithm.md`](specs/pillars/context/retrieval-algorithm.md)。
 > 现 `--slice` 是二值命中(命中即全返回),打分/top-K 为待实现规格。
 
 ## 改代码后要不要「同步」数据？——分清派生 vs 人工事实
