@@ -6,7 +6,7 @@
     {
       "id": "example-no-console",
       "pattern": "console\\.log\\(",
-      "comment": "示例：JS/TS 项目可改为 *.ts 并调整规则"
+      "comment": "Example rule: disallow new console.log calls (customize file_glob / path_globs for your repo)"
     }
   ]
 }

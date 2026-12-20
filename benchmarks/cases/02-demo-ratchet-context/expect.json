@@ -1,0 +1,4 @@
+{
+  "constitution_scan": "fail",
+  "violation_ids": ["example-no-console"]
+}

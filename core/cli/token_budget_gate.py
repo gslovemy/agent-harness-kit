@@ -68,19 +68,32 @@ def _int_opt(cfg: dict[str, str], key: str, default: int) -> int:
 
 def _check_relative_links(md_path: Path, root: Path, errors: list[str]) -> None:
     text = md_path.read_text(encoding="utf-8")
-    # Strip fenced code blocks before scanning links
+    # 扫描链接前移除围栏代码块（``` 与 ~~~）及行内反引号，避免误判示例文本
     cleaned = re.sub(r"```[\s\S]*?```", "", text)
+    cleaned = re.sub(r"~~~[\s\S]*?~~~", "", cleaned)
+    cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+    resolved_root = root.resolve()
     for match in MD_LINK_PATTERN.finditer(cleaned):
         href = match.group(1).strip()
         if not href or href.startswith(("#", "http://", "https://", "mailto:", "file://")):
             continue
+        # 剥离 GFM 可选链接标题，如 path.md "title"
+        href = href.split()[0].strip("<>")
         target_part = href.split("#", 1)[0].split("?", 1)[0].strip()
         if not target_part or "<" in target_part or ">" in target_part:
             continue
-        candidate = (md_path.parent / target_part).resolve()
+        if target_part.startswith("/"):
+            candidate = (resolved_root / target_part.lstrip("/")).resolve()
+        else:
+            candidate = (md_path.parent / target_part).resolve()
+        rel_md = _safe_rel(md_path, resolved_root)
+        try:
+            candidate.relative_to(resolved_root)
+        except ValueError:
+            errors.append(f"Broken link (escapes repo root): {rel_md} -> '{target_part}'")
+            continue
         if not candidate.exists():
-            rel_md = _safe_rel(md_path, root)
-            errors.append(f"死链: {rel_md} 引用了不存在的路径 '{target_part}'")
+            errors.append(f"Broken link: {rel_md} references missing path '{target_part}'")
 
 
 def _safe_rel(path: Path, root: Path) -> str:
@@ -141,13 +154,13 @@ def evaluate(
                 pack_skill_names.append(sname)
             if size > skill_max and sname not in exempt_skills:
                 errors.append(
-                    f"Skill 体积超标: {rel} ({size} B > 上限 {skill_max} B)，请拆分细则到 references/*.md"
+                    f"Skill size exceeds budget: {rel} ({size} B > cap {skill_max} B); move details into references/*.md"
                 )
             _check_relative_links(skill_md, root, errors)
             body_text = skill_md.read_text(encoding="utf-8")
             for idx, line in enumerate(body_text.splitlines(), 1):
                 if RUNTIME_LOCK_PATTERN.search(line) and "禁止" not in line and "例" not in line:
-                    warnings.append(f"Runtime 中立性告警: {rel}:{idx} 包含单工具锁定措辞")
+                    warnings.append(f"Runtime neutrality warning: {rel}:{idx} contains single-IDE lock-in phrasing")
 
     # Collect Rule files (only when pack is present)
     pack_rule_names: list[str] = []
@@ -169,38 +182,56 @@ def evaluate(
             else:
                 metrics["on_demand_rules"].append(entry)
                 if not norm["description"]:
-                    errors.append(f"按需规则缺少 description 触发说明: {rel}")
+                    errors.append(f"On-demand rule missing description: {rel}")
 
     if len(metrics["always_on_rules"]) > always_max_count:
         errors.append(
-            f"常驻规则数量超标: {len(metrics['always_on_rules'])} 条 > 上限 {always_max_count} 条"
+            f"Always-on rule count exceeds budget: {len(metrics['always_on_rules'])} > cap {always_max_count}"
         )
     if always_bytes_total > always_max_bytes:
         errors.append(
-            f"常驻规则总体积超标: {always_bytes_total} B > 上限 {always_max_bytes} B"
+            f"Always-on rule total bytes exceed budget: {always_bytes_total} B > cap {always_max_bytes} B"
         )
 
     # Check AGENTS.md SSOT coverage when pack exists
     agents_md = root / "AGENTS.md"
     if pack:
         if not agents_md.is_file():
-            errors.append("缺少根 AGENTS.md 路由总控文档")
+            errors.append("Missing root AGENTS.md routing index")
         else:
             agents_size = agents_md.stat().st_size
             metrics["agents_md_bytes"] = agents_size
             if agents_size > agents_max_bytes:
                 errors.append(
-                    f"AGENTS.md 体积超标: {agents_size} B > 上限 {agents_max_bytes} B，请保持薄壳路由"
+                    f"AGENTS.md size exceeds budget: {agents_size} B > cap {agents_max_bytes} B; keep thin routing shell"
                 )
             agents_text = agents_md.read_text(encoding="utf-8")
             for rname in pack_rule_names:
                 stem = Path(rname).stem
                 if rname not in agents_text and stem not in agents_text:
-                    errors.append(f"SSOT 漏登记: 规则 '{rname}' 未出现在 AGENTS.md 索引中")
+                    errors.append(f"SSOT missing entry: rule '{rname}' is not indexed in AGENTS.md")
             for sname in pack_skill_names:
                 if sname not in agents_text:
-                    errors.append(f"SSOT 漏登记: Skill '{sname}' 未出现在 AGENTS.md 路由表中")
+                    errors.append(f"SSOT missing entry: skill '{sname}' is not indexed in AGENTS.md")
             _check_relative_links(agents_md, root, errors)
+
+    # 独立 Kit 仓自检模式下，复用相对链接检查覆盖根目录 README/SUBMODULE 及 core/extensions/docs（跳过历史归档目录）
+    if check_kit_skills and pack is None and (root / "kit.layout.json").is_file():
+        doc_targets: list[Path] = []
+        for pattern in ("README*.md", "SUBMODULE*.md"):
+            doc_targets.extend(sorted(root.glob(pattern)))
+        for subdir in ("core", "extensions", "docs"):
+            base = root / subdir
+            if not base.is_dir():
+                continue
+            for md_file in sorted(base.rglob("*.md")):
+                rel_posix = md_file.relative_to(root).as_posix()
+                if rel_posix.startswith("docs/specs/archive/"):
+                    continue
+                doc_targets.append(md_file)
+        metrics["checked_doc_files"] = len(doc_targets)
+        for doc_file in doc_targets:
+            _check_relative_links(doc_file, root, errors)
 
     return {
         "passed": len(errors) == 0,
@@ -211,10 +242,10 @@ def evaluate(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="检查 Skill/Rule Token 体积预算与路由表 SSOT 一致性")
-    parser.add_argument("--root", default=".")
-    parser.add_argument("--kit-self", action="store_true", help="检查独立 Kit 仓自身 skills")
-    parser.add_argument("--json", action="store_true")
+    parser = argparse.ArgumentParser(description="Check Skill/Rule token budgets, SSOT routing, and relative links")
+    parser.add_argument("--root", default=".", help="Repository root directory")
+    parser.add_argument("--kit-self", action="store_true", help="Validate standalone Kit skills and documentation links")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
 
@@ -232,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.kit_self = True
             else:
                 OUTPUT.emit(
-                    OUTPUT.result("failed", "KIT_TOKEN_BUDGET_NO_PACK", "未找到项目包", {"errors": ["缺少 .agents/<id>/project.meta.yaml"]}),
+                    OUTPUT.result("failed", "KIT_TOKEN_BUDGET_NO_PACK", "Project pack not found", {"errors": ["Missing .agents/<id>/project.meta.yaml"]}),
                     json_mode=args.json,
                 )
                 return 1
@@ -240,12 +271,12 @@ def main(argv: list[str] | None = None) -> int:
     report = evaluate(root, pack=pack, budget_cfg=budget_cfg, check_kit_skills=args.kit_self or (root / ".agents/kit/skills").is_dir())
     if not report["passed"]:
         OUTPUT.emit(
-            OUTPUT.result("failed", "KIT_TOKEN_BUDGET_FAILED", "Token 预算或 SSOT 门禁未通过", report),
+            OUTPUT.result("failed", "KIT_TOKEN_BUDGET_FAILED", "Token budget or SSOT gate failed", report),
             json_mode=args.json,
         )
         return 1
     OUTPUT.emit(
-        OUTPUT.result("passed", "KIT_TOKEN_BUDGET_OK", "Token 预算与 SSOT 门禁通过", report),
+        OUTPUT.result("passed", "KIT_TOKEN_BUDGET_OK", "Token budget and SSOT gate passed", report),
         json_mode=args.json,
     )
     return 0

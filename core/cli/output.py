@@ -30,7 +30,14 @@ def result(
 def render(payload: dict[str, Any], *, json_mode: bool = False) -> str:
     if json_mode:
         return json.dumps(payload, ensure_ascii=False, sort_keys=True)
-    return f"{payload['status'].upper()} {payload['code']}: {payload['message']}"
+    header = f"{payload['status'].upper()} {payload['code']}: {payload['message']}"
+    data = payload.get("data")
+    if payload.get("status") != "passed" and isinstance(data, dict):
+        errors = data.get("errors")
+        if isinstance(errors, list) and errors:
+            lines = [header, *[f"  - {err}" for err in errors]]
+            return "\n".join(lines)
+    return header
 
 
 def emit(payload: dict[str, Any], *, json_mode: bool = False) -> None:

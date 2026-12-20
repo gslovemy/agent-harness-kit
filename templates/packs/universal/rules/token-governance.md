@@ -1,13 +1,13 @@
 ---
 scope: on_demand
-description: "新增、修改或优化任何 Skill、Rule 或 AGENTS.md 路由文档时强制激活：约束省 Token、严禁一次性加载、强制薄壳路由与 SSOT。"
+description: "Activate whenever adding or editing any Skill, Rule, or AGENTS.md routing table: enforces token budgets, thin-shell skills, and SSOT sync."
 tier: stable
 ---
 
-# Skill 与 Rule 省 Token 治理与薄壳路由规范
+# Token Budget Governance & Thin-Shell Routing
 
-1. **常驻规则极简红线**：新增或拆分规则默认必须使用 `scope: on_demand`，并撰写精准、互斥的 `description`；`scope: always` 仅保留全仓不可让渡的底层底线（默认总数 ≤ 3 条、总字节 ≤ 8 KB）。
-2. **薄壳路由 + 分阶段懒加载**：每个 `SKILL.md` 必须作为薄壳入口（上限 **≤ 4 KB**），仅保留触发边界、核心红线与阶段路由表；长流程清单、阈值细表与踩坑示例拆分到同目录 `references/*.md` 按需读取。
-3. **单一事实来源（SSOT）**：新增或调整 Rule / Skill 后，必须同步更新根 `AGENTS.md` 索引表并运行 `adapter_compile.py` 刷新四端薄壳；同一份阈值或命令只在一处维护。
-4. **大产物先压缩再审**：禁止直接全量读取兆级审计 JSON 或批量原图；先压缩/拼图定位异常再查看原件。
-5. **变更必过门禁**：每次调整规则或 Skill 后，必须运行 `token_budget_gate.py` 与 `check_adapters.py` 确认全绿。
+1. **Keep always-on rules minimal**: New or split rules must default to `scope: on_demand` with a clear, non-overlapping `description`. Reserve `scope: always` for non-negotiable global guardrails (default cap: ≤ 3 rules, ≤ 8 KB total).
+2. **Thin-shell Skills + lazy references**: Keep every `SKILL.md` ≤ 4 KB as a compact routing entrypoint (trigger boundaries, hard guardrails, stage table). Move long checklists and examples into `references/*.md`.
+3. **Single Source of Truth (SSOT)**: After adding or editing a Rule or Skill, update the root `AGENTS.md` index and run `adapter_compile.py` to refresh all IDE adapters. Maintain each threshold or command in one place only.
+4. **Inspect summaries before raw dumps**: Avoid loading multi-megabyte logs or bulk raw assets directly; summarize or slice first.
+5. **Verify before committing**: Run `token_budget_gate.py` and `check_adapters.py` after any rule or skill change.

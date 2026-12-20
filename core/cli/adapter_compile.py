@@ -174,7 +174,8 @@ def normalize_rule_meta(meta: dict[str, Any]) -> dict[str, Any]:
 
 
 def _yaml_scalar(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    flat = " ".join(value.splitlines()).strip()
+    escaped = flat.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
 
 
@@ -229,16 +230,24 @@ def _set_symlink(link_path: Path, target: Path) -> None:
     os.symlink(rel, link_path)
 
 
+def _is_kit_generated_file(path: Path) -> bool:
+    if not path.is_file() or path.is_symlink():
+        return False
+    try:
+        head = "\n".join(path.read_text(encoding="utf-8", errors="ignore").splitlines()[:30])
+    except OSError:
+        return False
+    return GENERATED_PREFIX in head
+
+
 def _clean_dir(directory: Path) -> None:
+    """只清理符号链接与 Kit 编译生成文件，绝不静默销毁用户手写的无关文件。"""
     directory.mkdir(parents=True, exist_ok=True)
     for child in directory.iterdir():
         if child.name == ".DS_Store":
             continue
-        if child.is_symlink() or child.is_file():
+        if child.is_symlink() or _is_kit_generated_file(child):
             child.unlink()
-        elif child.is_dir():
-            import shutil
-            shutil.rmtree(child)
 
 
 def compile_adapters(root: Path, pack: Path) -> dict[str, Any]:
@@ -268,6 +277,9 @@ def compile_adapters(root: Path, pack: Path) -> dict[str, Any]:
     # 2. Rules: Antigravity (.agents/rules/*.md) + Cursor (.cursor/rules/*.mdc)
     cursor_rules_dir = root / ".cursor/rules"
     agy_rules_dir = root / ".agents/rules"
+    for rdir in (cursor_rules_dir, agy_rules_dir):
+        if rdir.is_symlink():
+            rdir.unlink()
     _clean_dir(cursor_rules_dir)
     _clean_dir(agy_rules_dir)
 
@@ -313,16 +325,19 @@ def compile_adapters(root: Path, pack: Path) -> dict[str, Any]:
             _set_symlink(hooks_dir / src.name, src)
             summary["links"].append(f".cursor/hooks/{src.name}")
 
-    # 4. Claude Code entrypoint
-    (root / "CLAUDE.md").write_text("@AGENTS.md\n", encoding="utf-8")
+    # 4. Claude Code entrypoint (先 unlink 软链，绝不沿 CLAUDE.md -> AGENTS.md 覆写目标真源！)
+    claude_md = root / "CLAUDE.md"
+    if claude_md.is_symlink():
+        claude_md.unlink()
+    claude_md.write_text("@AGENTS.md\n", encoding="utf-8")
     summary["links"].append("CLAUDE.md")
     return summary
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="从项目包真源编译/链接四端 AI 工具适配层")
+    parser = argparse.ArgumentParser(description="Compile and link four-IDE thin adapters from the project pack SSOT")
     parser.add_argument("--root", default=".")
-    parser.add_argument("--check", action="store_true", help="仅校验不写入，委托 check_adapters")
+    parser.add_argument("--check", action="store_true", help="Verify only without writing (delegates to check_adapters)")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
@@ -338,13 +353,13 @@ def main(argv: list[str] | None = None) -> int:
         summary = compile_adapters(root, Path(info["pack_path"]))
     except (FileNotFoundError, ValueError, OSError) as exc:
         OUTPUT.emit(
-            OUTPUT.result("failed", "KIT_ADAPTERS_COMPILE_FAILED", "四端适配层编译失败", {"errors": [str(exc)]}),
+            OUTPUT.result("failed", "KIT_ADAPTERS_COMPILE_FAILED", "Adapter compilation failed", {"errors": [str(exc)]}),
             json_mode=args.json,
         )
         return 1
 
     OUTPUT.emit(
-        OUTPUT.result("passed", "KIT_ADAPTERS_COMPILED", "四端 AI 适配层已重建", summary),
+        OUTPUT.result("passed", "KIT_ADAPTERS_COMPILED", "All four AI IDE adapters compiled", summary),
         json_mode=args.json,
     )
     return 0

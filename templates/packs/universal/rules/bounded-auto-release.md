@@ -1,10 +1,10 @@
 ---
 scope: on_demand
-description: "任务完成全部自动化门禁与独立审计、准备判断是否满足自动闭合放行条件时激活。"
+description: "Activate when all automated gates and independent checks pass and you are deciding whether a task qualifies for bounded auto-release."
 tier: evolvable
 ---
 
-# 有界自动签收与闭合放行规范
+# Bounded Auto-Release & Closure Policy
 
-1. **自动放行条件**：当全部必跑门禁（单测、构建、契约与独立验收）均为 PASS，且偏差登记表为空或**仅包含项目预登记的常设白名单偏差**时，可直接闭合收尾、更新总账并按分支生命周期规范合入交付，无需重复打断用户确认。
-2. **例外强制拦截**：凡存在非常规偏差——尤其是事实性/核心账本冲突、功能缺失、指标超容差或无法收敛的缺陷——一律强制暂停拦截，提交完整证据交由人工裁决。
+1. **Eligible for auto-closure**: When all required gates (unit tests, build, contract checks, and independent review) pass and no unapproved deviations remain (or only pre-registered allowlisted deviations exist), complete closure and merge following branch lifecycle rules without redundant interruptions.
+2. **Mandatory human pause**: Any unapproved deviation — especially factual/invariant conflicts, missing functionality, out-of-tolerance metrics, or non-converging failures — must halt and escalate with concrete evidence.

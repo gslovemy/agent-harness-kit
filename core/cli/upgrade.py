@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
     root = Path(args.root).resolve()
     metas = find_meta_files(root)
     if not metas:
-        payload = OUTPUT.result("passed", "KIT_MIGRATION_OK", "没有发现项目包", {"updated": []})
+        payload = OUTPUT.result("passed", "KIT_MIGRATION_OK", "No project packs found", {"updated": []})
         OUTPUT.emit(payload, json_mode=args.json)
         return 0
     stale = [(meta, declared_version(meta)) for meta in metas if declared_version(meta) != args.to]
@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> int:
             if args.json:
                 OUTPUT.emit(
                     OUTPUT.result(
-                        "failed", "KIT_MIGRATION_REQUIRED", "项目包需要迁移", {"stale": entries}
+                        "failed", "KIT_MIGRATION_REQUIRED", "Project packs require migration", {"stale": entries}
                     ),
                     json_mode=True,
                 )
@@ -89,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"MIGRATION_REQUIRED {entry['path']}: {entry['from'] or '<missing>'} -> {entry['to']}")
             return 1
         OUTPUT.emit(
-            OUTPUT.result("passed", "KIT_MIGRATION_OK", f"所有项目包均使用 Kit {args.to}", {"updated": []}),
+            OUTPUT.result("passed", "KIT_MIGRATION_OK", f"All project packs use Kit {args.to}", {"updated": []}),
             json_mode=args.json,
         )
         return 0
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"UPDATED {meta} -> {args.to}")
     OUTPUT.emit(
         OUTPUT.result(
-            "passed", "KIT_MIGRATION_APPLIED", f"已迁移 {len(updated)} 个项目包", {"updated": updated}
+            "passed", "KIT_MIGRATION_APPLIED", f"Migrated {len(updated)} project pack(s)", {"updated": updated}
         ),
         json_mode=args.json,
     )

@@ -123,8 +123,8 @@ class V05PortableFrameworkTests(unittest.TestCase):
             res = _run([sys.executable, str(TOKEN_GATE), "--root", str(root), "--json"])
             self.assertEqual(res.returncode, 1)
             errs = " ".join(json.loads(res.stdout)["data"]["errors"])
-            self.assertIn("Skill 体积超标", errs)
-            self.assertIn("SSOT 漏登记", errs)
+            self.assertIn("Skill size exceeds budget", errs)
+            self.assertIn("SSOT missing entry", errs)
 
     def test_supplement_three_tracks_and_stable_guardrail(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -571,6 +571,428 @@ class V05PortableFrameworkTests(unittest.TestCase):
             rep = _run([sys.executable, str(PATROL), "run", "--root", str(root), "--mode", "report_only", "--json"])
             self.assertEqual(rep.returncode, 0, rep.stdout + rep.stderr)
             self.assertEqual(json.loads(rep.stdout)["data"]["l3_alerts"], [])
+
+    def test_dry_run_is_strictly_read_only_and_matches_conflict_semantics(self) -> None:
+        installer = KIT / "scripts/install_to_project.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. 目标目录不存在时必须失败且绝不创建目录
+            missing = Path(tmp) / "does-not-exist"
+            miss_res = _run(["bash", str(installer), str(missing), "--dry-run", "--json"])
+            self.assertEqual(miss_res.returncode, 1)
+            self.assertEqual(json.loads(miss_res.stdout)["code"], "KIT_BOOTSTRAP_TARGET_NOT_FOUND")
+            self.assertFalse(missing.exists())
+
+            # 2. 正常仓库 --dry-run 严格零写入，且对既有自定义文件发出 overwrite_warnings
+            root = Path(tmp) / "dry-demo"
+            root.mkdir()
+            (root / "package.json").write_text(
+                json.dumps({"name": "dry-demo", "dependencies": {"react": "^19.0.0"}}),
+                encoding="utf-8",
+            )
+            (root / "CLAUDE.md").write_text("# Custom team Claude guide\n", encoding="utf-8")
+            (root / ".cursor/rules").mkdir(parents=True)
+            (root / ".cursor/rules/local.mdc").write_text("# hand-authored rule\n", encoding="utf-8")
+
+            before_files = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
+            dry = _run(["bash", str(installer), str(root), "--dry-run", "--json"])
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            payload = json.loads(dry.stdout)
+            self.assertEqual(payload["code"], "KIT_BOOTSTRAP_DRY_RUN")
+            self.assertTrue(payload["data"]["dry_run"])
+            self.assertEqual(payload["data"]["profile"]["stack"], "TypeScript")
+            warnings = " ".join(payload["data"]["overwrite_warnings"])
+            self.assertIn("CLAUDE.md", warnings)
+            self.assertIn(".cursor/rules/local.mdc", warnings)
+            after_files = sorted(str(p.relative_to(root)) for p in root.rglob("*"))
+            self.assertEqual(before_files, after_files)
+
+            # 3. 已有项目包且未传 --update 时，--dry-run 与真实跑均冲突报错且不提前写入 .agents/kit
+            pack_only = Path(tmp) / "conflict-demo"
+            pack_only.mkdir()
+            (pack_only / ".agents/conflict-demo").mkdir(parents=True)
+            (pack_only / ".agents/conflict-demo/project.meta.yaml").write_text(
+                'project:\n  id: "conflict-demo"\nkit:\n  version: "0.5.0"\n',
+                encoding="utf-8",
+            )
+            dry_conflict = _run([sys.executable, str(BOOTSTRAP), "--root", str(pack_only), "--auto", "--dry-run", "--json"])
+            self.assertEqual(dry_conflict.returncode, 1)
+            self.assertEqual(json.loads(dry_conflict.stdout)["code"], "KIT_BOOTSTRAP_CONFLICT")
+            real_conflict = _run([sys.executable, str(BOOTSTRAP), "--root", str(pack_only), "--auto", "--json"])
+            self.assertEqual(real_conflict.returncode, 1)
+            self.assertEqual(json.loads(real_conflict.stdout)["code"], "KIT_BOOTSTRAP_CONFLICT")
+            self.assertFalse((pack_only / ".agents/kit").exists())
+
+            # 4. --update 绝不向存量仓重注已被业务移除的示例 benchmarks
+            upd_repo = Path(tmp) / "upd-demo"
+            upd_repo.mkdir()
+            (upd_repo / "pyproject.toml").write_text("[project]\nname = 'upd-demo'\n", encoding="utf-8")
+            init_res = _run([sys.executable, str(BOOTSTRAP), "--root", str(upd_repo), "--auto", "--mode", "symlink", "--json"])
+            self.assertEqual(init_res.returncode, 0, init_res.stdout + init_res.stderr)
+            ex_case = upd_repo / ".agents/upd-demo/benchmarks/cases/01-example-no-console"
+            self.assertTrue(ex_case.is_dir())
+            import shutil as _shutil
+            _shutil.rmtree(ex_case)
+            upd_res = _run([sys.executable, str(BOOTSTRAP), "--root", str(upd_repo), "--auto", "--update", "--mode", "symlink", "--json"])
+            self.assertEqual(upd_res.returncode, 0, upd_res.stdout + upd_res.stderr)
+            self.assertFalse(ex_case.exists())
+
+    def test_uninstall_preserves_user_assets_and_handles_purge_pack(self) -> None:
+        installer = KIT / "scripts/install_to_project.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "uninstall-app"
+            root.mkdir()
+            _init_git(root)
+            (root / "package.json").write_text(
+                json.dumps({"name": "uninstall-app", "dependencies": {"react": "^19.0.0"}}),
+                encoding="utf-8",
+            )
+            (root / "AGENTS.md").write_text("# My Team Architecture\n\nKeep this section.\n", encoding="utf-8")
+
+            boot = _run(
+                [
+                    "bash",
+                    str(installer),
+                    str(root),
+                    "--ext",
+                    "ui-parity",
+                    "--mode",
+                    "copy",
+                    "--json",
+                ]
+            )
+            self.assertEqual(boot.returncode, 0, boot.stdout + boot.stderr)
+
+            # 模拟用户自研脚本、手写规则、自定义 CLAUDE.md、修改过的 workflow、以及双类型 git hooks
+            (root / "scripts/ai-gates/custom_biz_gate.py").write_text("print('biz')\n", encoding="utf-8")
+            (root / "scripts/ai-config/custom_helper.sh").write_text("#!/usr/bin/env bash\necho ok\n", encoding="utf-8")
+            (root / "scripts/parity/my_shot.mjs").write_text("console.log('custom')\n", encoding="utf-8")
+            (root / ".cursor/rules/local.mdc").write_text("# hand rule\n", encoding="utf-8")
+            (root / "CLAUDE.md").write_text("@AGENTS.md\n\n# Extra custom Claude notes\n", encoding="utf-8")
+            pr_wf = root / ".github/workflows/pr-gate.yml"
+            pr_wf.write_text(pr_wf.read_text(encoding="utf-8") + "\n# team custom step\n", encoding="utf-8")
+            (root / ".git/hooks/pre-commit").write_text(
+                "#!/usr/bin/env bash\n# KIT_AI_HOOK\n./scripts/ai-gates/pre_commit.sh\n",
+                encoding="utf-8",
+            )
+            (root / ".git/hooks/pre-push").write_text("#!/usr/bin/env bash\necho user-hook\n", encoding="utf-8")
+
+            # 1. --uninstall --dry-run 严格不删除任何文件
+            dry = _run(["bash", str(installer), str(root), "--uninstall", "--dry-run", "--json"])
+            self.assertEqual(dry.returncode, 0, dry.stdout + dry.stderr)
+            self.assertEqual(json.loads(dry.stdout)["code"], "KIT_UNINSTALL_DRY_RUN")
+            self.assertTrue((root / ".agents/kit").is_dir())
+            self.assertTrue((root / ".git/hooks/pre-commit").is_file())
+
+            # 2. 默认 --uninstall：删除 Kit 托管资产，完整保护用户文件与项目包
+            un = _run(["bash", str(installer), str(root), "--uninstall", "--json"])
+            self.assertEqual(un.returncode, 0, un.stdout + un.stderr)
+            self.assertEqual(json.loads(un.stdout)["code"], "KIT_UNINSTALL_OK")
+            self.assertFalse((root / ".agents/kit").exists())
+            self.assertFalse((root / ".agents/skills").exists())
+            self.assertFalse((root / ".cursor/skills").exists())
+            self.assertFalse((root / ".claude/skills").exists())
+            self.assertFalse((root / ".git/hooks/pre-commit").exists())
+            self.assertFalse((root / "scripts/ai-gates/constitution_scan.py").exists())
+            # 全部用户资产必须完好保留
+            self.assertTrue((root / "scripts/ai-gates/custom_biz_gate.py").is_file())
+            self.assertTrue((root / "scripts/ai-config/custom_helper.sh").is_file())
+            self.assertTrue((root / "scripts/parity/my_shot.mjs").is_file())
+            self.assertTrue((root / ".cursor/rules/local.mdc").is_file())
+            self.assertTrue((root / "CLAUDE.md").is_file())
+            self.assertTrue((root / ".github/CODEOWNERS").is_file())
+            self.assertTrue(pr_wf.is_file())
+            self.assertTrue((root / ".git/hooks/pre-push").is_file())
+            self.assertTrue((root / ".agents/uninstall-app/project.meta.yaml").is_file())
+            self.assertTrue((root / "AGENTS.md").is_file())
+
+            # 3. --uninstall --purge-pack：移除项目包并仅剥离手写 AGENTS.md 的 Kit 区块，保留用户原稿
+            purge = _run(["bash", str(installer), str(root), "--uninstall", "--purge-pack", "--json"])
+            self.assertEqual(purge.returncode, 0, purge.stdout + purge.stderr)
+            self.assertFalse((root / ".agents/uninstall-app").exists())
+            agents_text = (root / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("Keep this section.", agents_text)
+            self.assertNotIn("KIT:RULES_TABLE:START", agents_text)
+
+            # 4. launchd plist 跨克隆保护（仅删包含当前 root 的 plist，绝不误杀同名其他仓库 plist）
+            spec = importlib.util.spec_from_file_location("kit_bootstrap_mod_test", BOOTSTRAP)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            fake_launchd = Path(tmp) / "LaunchAgents"
+            fake_launchd.mkdir()
+            other_repo = Path(tmp) / "other-checkout"
+            other_repo.mkdir()
+            plist_other = fake_launchd / "com.kit.patrol.other-checkout.plist"
+            plist_other.write_text("<plist><string>/prod/some-other-path</string></plist>", encoding="utf-8")
+            res_other = mod.uninstall_repo(other_repo, project_id="other-checkout", dry_run=False, launchd_dir=fake_launchd)
+            self.assertTrue(plist_other.is_file())
+            self.assertTrue(any("belongs to another checkout" in x for x in res_other["preserved_modified_files"]))
+
+            # 5. 纯 Kit 全新安装的仓库执行 --uninstall --purge-pack 应删除未手改的 AGENTS.md 与 CLAUDE.md 并收敛空目录
+            clean_repo = Path(tmp) / "clean-app"
+            clean_repo.mkdir()
+            (clean_repo / "pyproject.toml").write_text("[project]\nname = 'clean-app'\n", encoding="utf-8")
+            b2 = _run([sys.executable, str(BOOTSTRAP), "--root", str(clean_repo), "--auto", "--mode", "copy", "--json"])
+            self.assertEqual(b2.returncode, 0, b2.stdout + b2.stderr)
+            p2 = _run([sys.executable, str(BOOTSTRAP), "--root", str(clean_repo), "--uninstall", "--purge-pack", "--json"])
+            self.assertEqual(p2.returncode, 0, p2.stdout + p2.stderr)
+            self.assertFalse((clean_repo / "AGENTS.md").exists())
+            self.assertFalse((clean_repo / "CLAUDE.md").exists())
+            self.assertFalse((clean_repo / ".agents").exists())
+            self.assertFalse((clean_repo / ".cursor").exists())
+            self.assertFalse((clean_repo / ".claude").exists())
+            self.assertFalse((clean_repo / "scripts").exists())
+
+    def test_uninstall_guards_submodule_symlink_and_self_repo(self) -> None:
+        # 1. 自杀防线：拒绝在独立 Kit 源仓自身运行 --uninstall
+        self_res = _run([sys.executable, str(BOOTSTRAP), "--root", str(KIT), "--uninstall", "--json"])
+        self.assertEqual(self_res.returncode, 1)
+        self.assertEqual(json.loads(self_res.stdout)["code"], "KIT_UNINSTALL_REFUSED")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 2. symlink 形态只删链接自身，绝不伤源目录
+            sym_repo = Path(tmp) / "sym-app"
+            sym_repo.mkdir()
+            (sym_repo / "pyproject.toml").write_text("[project]\nname = 'sym-app'\n", encoding="utf-8")
+            b1 = _run([sys.executable, str(BOOTSTRAP), "--root", str(sym_repo), "--auto", "--mode", "symlink", "--json"])
+            self.assertEqual(b1.returncode, 0, b1.stdout + b1.stderr)
+            u1 = _run([sys.executable, str(BOOTSTRAP), "--root", str(sym_repo), "--uninstall", "--json"])
+            self.assertEqual(u1.returncode, 0, u1.stdout + u1.stderr)
+            self.assertFalse((sym_repo / ".agents/kit").exists())
+            self.assertTrue((KIT / "kit.layout.json").is_file())
+
+            # 3. git submodule 形态不自动删 .agents/kit，并输出标准 git 卸载命令
+            sub_repo = Path(tmp) / "sub-app"
+            sub_repo.mkdir()
+            (sub_repo / "pyproject.toml").write_text("[project]\nname = 'sub-app'\n", encoding="utf-8")
+            b2 = _run([sys.executable, str(BOOTSTRAP), "--root", str(sub_repo), "--auto", "--mode", "copy", "--json"])
+            self.assertEqual(b2.returncode, 0, b2.stdout + b2.stderr)
+            (sub_repo / ".agents/kit/.git").write_text("gitdir: ../../.git/modules/.agents/kit\n", encoding="utf-8")
+            u2 = _run([sys.executable, str(BOOTSTRAP), "--root", str(sub_repo), "--uninstall", "--json"])
+            self.assertEqual(u2.returncode, 0, u2.stdout + u2.stderr)
+            self.assertTrue((sub_repo / ".agents/kit").is_dir())
+            manual = " ".join(json.loads(u2.stdout)["data"]["manual_steps"])
+            self.assertIn("git submodule deinit", manual)
+
+            # 4. 多项目包 monorepo 未传 --id 拒绝模糊卸载
+            mono = Path(tmp) / "mono-app"
+            for name in ("web", "api"):
+                (mono / ".agents" / name).mkdir(parents=True)
+                (mono / ".agents" / name / "project.meta.yaml").write_text(
+                    f'project:\n  id: "{name}"\n', encoding="utf-8"
+                )
+            u3 = _run([sys.executable, str(BOOTSTRAP), "--root", str(mono), "--uninstall", "--json"])
+            self.assertEqual(u3.returncode, 1)
+            self.assertEqual(json.loads(u3.stdout)["code"], "KIT_UNINSTALL_FAILED")
+
+    def test_demo_ratchet_context_ignores_legacy_and_blocks_added_line(self) -> None:
+        scan = KIT / "scripts/ai-gates/constitution_scan.py"
+        rules = KIT / "constitution.rules.json.example"
+        diff = KIT / "benchmarks/cases/02-demo-ratchet-context/seed.diff"
+        res = _run([sys.executable, str(scan), "--rules", str(rules), "--diff-file", str(diff), "--json"])
+        self.assertEqual(res.returncode, 1)
+        payload = json.loads(res.stdout)
+        self.assertEqual(payload["count"], 1)
+        self.assertEqual(payload["violations"][0]["file"], "src/checkout.ts")
+        self.assertEqual(payload["violations"][0]["line"], 12)
+        self.assertIn("new debug leak", payload["violations"][0]["content"])
+
+    def test_stage4_review_regressions_patrol_plist_parity_and_arg_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. --purge-pack 脱离 --uninstall 以及 --uninstall --update 混用必须拒绝
+            dummy = Path(tmp) / "dummy"
+            dummy.mkdir()
+            bad1 = _run([sys.executable, str(BOOTSTRAP), "--root", str(dummy), "--purge-pack", "--json"])
+            self.assertEqual(bad1.returncode, 1)
+            self.assertEqual(json.loads(bad1.stdout)["code"], "KIT_BOOTSTRAP_INVALID_ARGS")
+            bad2 = _run([sys.executable, str(BOOTSTRAP), "--root", str(dummy), "--uninstall", "--update", "--json"])
+            self.assertEqual(bad2.returncode, 1)
+            self.assertEqual(json.loads(bad2.stdout)["code"], "KIT_BOOTSTRAP_INVALID_ARGS")
+
+            # 2. 已有单包 alpha 时传 --id beta，--dry-run 与真实跑必须同构报错且不创建 beta
+            alpha_repo = Path(tmp) / "alpha-repo"
+            alpha_repo.mkdir()
+            (alpha_repo / "pyproject.toml").write_text("[project]\nname = 'alpha'\n", encoding="utf-8")
+            b_alpha = _run([sys.executable, str(BOOTSTRAP), "--root", str(alpha_repo), "--id", "alpha", "--mode", "symlink", "--json"])
+            self.assertEqual(b_alpha.returncode, 0, b_alpha.stdout + b_alpha.stderr)
+            d_beta = _run([sys.executable, str(BOOTSTRAP), "--root", str(alpha_repo), "--id", "beta", "--dry-run", "--json"])
+            self.assertEqual(d_beta.returncode, 1)
+            self.assertEqual(json.loads(d_beta.stdout)["code"], "KIT_BOOTSTRAP_CONFLICT")
+            r_beta = _run([sys.executable, str(BOOTSTRAP), "--root", str(alpha_repo), "--id", "beta", "--json"])
+            self.assertEqual(r_beta.returncode, 1)
+            self.assertEqual(json.loads(r_beta.stdout)["code"], "KIT_BOOTSTRAP_CONFLICT")
+            self.assertFalse((alpha_repo / ".agents/beta").exists())
+
+            # 3. 启用 patrol 后默认 --uninstall 应重置 patrol.enabled=false、清 .agents/kit-patrol-logs 且不误杀前缀同名仓库 plist
+            p_repo = Path(tmp) / "app"
+            p_repo.mkdir()
+            _init_git(p_repo)
+            (p_repo / "pyproject.toml").write_text("[project]\nname = 'app'\n", encoding="utf-8")
+            b_p = _run([sys.executable, str(BOOTSTRAP), "--root", str(p_repo), "--auto", "--ext", "patrol", "--mode", "symlink", "--json"])
+            self.assertEqual(b_p.returncode, 0, b_p.stdout + b_p.stderr)
+            en = _run([sys.executable, str(PATROL), "enable", "--root", str(p_repo), "--driver", "github-actions", "--json"])
+            self.assertEqual(en.returncode, 0, en.stdout + en.stderr)
+            (p_repo / ".agents/kit-patrol-logs").mkdir(parents=True, exist_ok=True)
+            (p_repo / ".agents/kit-patrol-logs/patrol.log").write_text("log\n", encoding="utf-8")
+
+            # 验证 patrol.py 能正确识别英文 Skill size exceeds budget (L3)
+            fat_sk = p_repo / ".agents/app/skills/huge-skill"
+            fat_sk.mkdir(parents=True)
+            (fat_sk / "SKILL.md").write_text("---\nname: huge-skill\ndescription: huge\n---\n" + ("a" * 5000), encoding="utf-8")
+            pat_run = _run([sys.executable, str(PATROL), "run", "--root", str(p_repo), "--mode", "report_only", "--json"])
+            self.assertEqual(pat_run.returncode, 0, pat_run.stdout + pat_run.stderr)
+            alerts = " ".join(json.loads(pat_run.stdout)["data"]["l3_alerts"])
+            self.assertIn("Skill size exceeds budget", alerts)
+
+            # 前缀同名仓库 plist (/tmp/.../app vs /tmp/.../app-prod) 绝不可跨克隆误杀
+            import plistlib
+            spec = importlib.util.spec_from_file_location("kit_bootstrap_mod_s4", BOOTSTRAP)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            fake_launchd = Path(tmp) / "LaunchAgents"
+            fake_launchd.mkdir()
+            plist_prod = fake_launchd / "com.kit.patrol.app.plist"
+            plist_prod.write_bytes(plistlib.dumps({"Label": "com.kit.patrol.app", "WorkingDirectory": f"{p_repo.resolve()}-prod"}))
+
+            un_res = mod.uninstall_repo(p_repo, dry_run=False, launchd_dir=fake_launchd)
+            self.assertTrue(plist_prod.is_file())
+            self.assertFalse((p_repo / ".agents/kit-patrol-logs").exists())
+            meta_after = (p_repo / ".agents/app/project.meta.yaml").read_text(encoding="utf-8")
+            self.assertIn("enabled: false", meta_after)
+            self.assertTrue(any("patrol.enabled=false" in s for s in un_res["stripped_blocks"]))
+
+            # 4. scripts/parity/ 中用户预存自定义同名文件不可被卸载误删
+            parity_repo = Path(tmp) / "parity-app"
+            parity_repo.mkdir()
+            (parity_repo / "package.json").write_text(json.dumps({"name": "parity-app", "dependencies": {"react": "^19.0.0"}}), encoding="utf-8")
+            b_par = _run([sys.executable, str(BOOTSTRAP), "--root", str(parity_repo), "--ext", "ui-parity", "--mode", "copy", "--json"])
+            self.assertEqual(b_par.returncode, 0, b_par.stdout + b_par.stderr)
+            dp = parity_repo / "scripts/parity/diff-pixels.mjs"
+            dp.write_text("// custom user override\n", encoding="utf-8")
+            u_par = _run([sys.executable, str(BOOTSTRAP), "--root", str(parity_repo), "--uninstall", "--json"])
+            self.assertEqual(u_par.returncode, 0, u_par.stdout + u_par.stderr)
+            self.assertTrue(dp.is_file())
+            self.assertIn("custom user override", dp.read_text(encoding="utf-8"))
+
+    def test_real_world_safe_adoption_migration_ratchet_and_symmetrical_rollback(self) -> None:
+        installer = KIT / "scripts/install_to_project.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. 已有手写 .cursor/rules/*.mdc + .cursor/skills/* + 超过 8KB 的 AGENTS.md
+            repo = Path(tmp) / "legacy-node-cli"
+            repo.mkdir()
+            (repo / "package.json").write_text(json.dumps({"name": "legacy-node-cli", "scripts": {"test": "node --test"}}), encoding="utf-8")
+            (repo / "AGENTS.md").write_text("# Team Guide\n\n" + ("Keep rule line.\n" * 520), encoding="utf-8")
+            (repo / ".cursor/rules").mkdir(parents=True)
+            (repo / ".cursor/rules/no-mock.mdc").write_text("---\ndescription: Real tests only\n---\n\nAlways run real tests.\n", encoding="utf-8")
+            (repo / ".cursor/skills/my-ops").mkdir(parents=True)
+            (repo / ".cursor/skills/my-ops/SKILL.md").write_text("---\nname: my-ops\ndescription: Custom ops\n---\n\n# Ops\n", encoding="utf-8")
+
+            dry_human = _run(["bash", str(installer), str(repo), "--dry-run"])
+            self.assertEqual(dry_human.returncode, 0, dry_human.stdout + dry_human.stderr)
+            self.assertIn("DRY-RUN Preview:", dry_human.stdout)
+            self.assertIn("Auto-Migrate", dry_human.stdout)
+            self.assertIn("no-mock.mdc", dry_human.stdout)
+            # 纯 Node CLI 不应误推 frontend-ts
+            self.assertNotIn("frontend-ts", dry_human.stdout)
+
+            inst = _run(["bash", str(installer), str(repo), "--json"])
+            self.assertEqual(inst.returncode, 0, inst.stdout + inst.stderr)
+            data = json.loads(inst.stdout)["data"]
+            self.assertTrue(data["checks"]["passed"])
+            self.assertTrue((repo / ".agents/legacy-node-cli/rules/no-mock.md").is_file())
+            self.assertTrue((repo / ".agents/legacy-node-cli/skills/my-ops/SKILL.md").is_file())
+            self.assertTrue((repo / ".cursor/rules/no-mock.mdc").is_file())
+            self.assertTrue((repo / ".agents/rules/no-mock.md").is_file())
+            self.assertTrue(any("ratchet cap" in n for n in data["notes"]))
+
+            # 2. 仅有手写 CLAUDE.md（无 AGENTS.md）的仓库：安装无损迁入 AGENTS.md，--purge-pack 对称还原回 CLAUDE.md
+            claude_repo = Path(tmp) / "claude-only"
+            claude_repo.mkdir()
+            orig_claude = "# Existing Claude Rules\n\n" + ("Detail line.\n" * 700)
+            (claude_repo / "CLAUDE.md").write_text(orig_claude, encoding="utf-8")
+            (claude_repo / "Cargo.toml").write_text('[package]\nname = "claude-only"\n', encoding="utf-8")
+            b_c = _run(["bash", str(installer), str(claude_repo), "--json"])
+            self.assertEqual(b_c.returncode, 0, b_c.stdout + b_c.stderr)
+            self.assertEqual(json.loads(b_c.stdout)["data"]["profile"]["stack"], "Rust")
+            self.assertEqual((claude_repo / "CLAUDE.md").read_text(encoding="utf-8").strip(), "@AGENTS.md")
+            self.assertIn("Existing Claude Rules", (claude_repo / "AGENTS.md").read_text(encoding="utf-8"))
+
+            p_c = _run(["bash", str(installer), str(claude_repo), "--uninstall", "--purge-pack", "--json"])
+            self.assertEqual(p_c.returncode, 0, p_c.stdout + p_c.stderr)
+            self.assertFalse((claude_repo / "AGENTS.md").exists())
+            self.assertTrue((claude_repo / "CLAUDE.md").is_file())
+            self.assertIn("Existing Claude Rules", (claude_repo / "CLAUDE.md").read_text(encoding="utf-8"))
+            self.assertNotIn("KIT:RULES_TABLE:START", (claude_repo / "CLAUDE.md").read_text(encoding="utf-8"))
+            self.assertFalse((claude_repo / ".github/CODEOWNERS").exists())
+
+    def test_symlink_claude_md_conflicting_agents_multiline_desc_and_dual_rollback(self) -> None:
+        installer = KIT / "scripts/install_to_project.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. CLAUDE.md -> AGENTS.md 软链绝不可沿软链清空原 AGENTS.md！
+            sym_c = Path(tmp) / "sym-claude"
+            sym_c.mkdir()
+            (sym_c / "pyproject.toml").write_text("[project]\nname = 'sym-claude'\n", encoding="utf-8")
+            (sym_c / "AGENTS.md").write_text("# Sacred AGENTS content\n", encoding="utf-8")
+            import os as _os
+            _os.symlink("AGENTS.md", sym_c / "CLAUDE.md")
+            # 同时预置与 Kit 同名的 .claude/agents/planner.md、手写 .cursor/hooks/local.sh、以及多行 description 规则
+            (sym_c / ".claude/agents").mkdir(parents=True)
+            (sym_c / ".claude/agents/planner.md").write_text("# User custom planner\n", encoding="utf-8")
+            (sym_c / ".cursor/hooks").mkdir(parents=True)
+            (sym_c / ".cursor/hooks/local.sh").write_text("#!/usr/bin/env bash\necho hi\n", encoding="utf-8")
+            (sym_c / ".cursor/rules").mkdir(parents=True)
+            (sym_c / ".cursor/rules/multi.mdc").write_text(
+                "---\ndescription: |\n  Line 1 | pipe\n  Line 2\n---\n\nBody.\n",
+                encoding="utf-8",
+            )
+
+            inst = _run(["bash", str(installer), str(sym_c), "--json"])
+            self.assertEqual(inst.returncode, 0, inst.stdout + inst.stderr)
+            self.assertIn("Sacred AGENTS content", (sym_c / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertFalse((sym_c / "CLAUDE.md").is_symlink())
+            self.assertEqual((sym_c / "CLAUDE.md").read_text(encoding="utf-8"), "@AGENTS.md\n")
+            self.assertTrue((sym_c / ".agents/sym-claude/agents/legacy-planner.md").is_file())
+            self.assertIn("User custom planner", (sym_c / ".agents/sym-claude/agents/legacy-planner.md").read_text(encoding="utf-8"))
+            self.assertTrue((sym_c / ".cursor/hooks/local.sh").is_file())
+            # check_adapters 放行用户手写 hook，必须全绿
+            chk = _run([sys.executable, str(CHECK_ADAPTERS), "--root", str(sym_c), "--json"])
+            self.assertEqual(chk.returncode, 0, chk.stdout + chk.stderr)
+
+            # 2. 原仓同时有 AGENTS.md 与手写 CLAUDE.md：--purge-pack --dry-run 准确预告且真跑对称双还原
+            dual = Path(tmp) / "dual-docs"
+            dual.mkdir()
+            (dual / "pyproject.toml").write_text("[project]\nname = 'dual-docs'\n", encoding="utf-8")
+            (dual / "AGENTS.md").write_text("# Original AGENTS\n", encoding="utf-8")
+            (dual / "CLAUDE.md").write_text("# Original CLAUDE\n", encoding="utf-8")
+            b_d = _run(["bash", str(installer), str(dual), "--json"])
+            self.assertEqual(b_d.returncode, 0, b_d.stdout + b_d.stderr)
+            self.assertTrue((dual / ".agents/dual-docs/CLAUDE.legacy.md").is_file())
+
+            dry_p = _run(["bash", str(installer), str(dual), "--uninstall", "--purge-pack", "--dry-run", "--json"])
+            self.assertEqual(dry_p.returncode, 0, dry_p.stdout + dry_p.stderr)
+            dry_blocks = " ".join(json.loads(dry_p.stdout)["data"]["will_strip_blocks"])
+            self.assertIn("CLAUDE.legacy.md -> CLAUDE.md", dry_blocks)
+
+            real_p = _run(["bash", str(installer), str(dual), "--uninstall", "--purge-pack", "--json"])
+            self.assertEqual(real_p.returncode, 0, real_p.stdout + real_p.stderr)
+            self.assertEqual((dual / "CLAUDE.md").read_text(encoding="utf-8"), "# Original CLAUDE\n")
+            self.assertIn("Original AGENTS", (dual / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertNotIn("KIT:RULES_TABLE:START", (dual / "AGENTS.md").read_text(encoding="utf-8"))
+
+            # 3. 反向软链 AGENTS.md -> CLAUDE.md 安全物化拆链，绝不形成自引用死循环
+            rev = Path(tmp) / "rev-symlink"
+            rev.mkdir()
+            (rev / "pyproject.toml").write_text("[project]\nname = 'rev-symlink'\n", encoding="utf-8")
+            (rev / "CLAUDE.md").write_text("# Sacred CLAUDE via AGENTS symlink\n", encoding="utf-8")
+            _os.symlink("CLAUDE.md", rev / "AGENTS.md")
+            b_rev = _run(["bash", str(installer), str(rev), "--json"])
+            self.assertEqual(b_rev.returncode, 0, b_rev.stdout + b_rev.stderr)
+            self.assertFalse((rev / "AGENTS.md").is_symlink())
+            self.assertIn("Sacred CLAUDE via AGENTS symlink", (rev / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertEqual((rev / "CLAUDE.md").read_text(encoding="utf-8"), "@AGENTS.md\n")
+            u_rev = _run(["bash", str(installer), str(rev), "--uninstall", "--purge-pack", "--json"])
+            self.assertEqual(u_rev.returncode, 0, u_rev.stdout + u_rev.stderr)
+            self.assertFalse((rev / "AGENTS.md").exists())
+            self.assertIn("Sacred CLAUDE via AGENTS symlink", (rev / "CLAUDE.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

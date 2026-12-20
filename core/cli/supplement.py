@@ -29,11 +29,11 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 HOTSPOT_IGNORED_PREFIXES = (".agents", ".cursor", ".claude", ".github", "doc", "docs", "logs", "tmp")
 
 DEPENDENCY_HINTS: dict[str, dict[str, str]] = {
-    "three": {"track": "C", "slug": "3d-lookdev", "reason": "检测到 Three.js 依赖，建议补充 3D PBR/光影与机位验收 Skill"},
-    "i18next": {"track": "C", "slug": "i18n-discipline", "reason": "检测到 i18next 依赖，建议补充双语词典与防溢出校验 Skill"},
-    "prisma": {"track": "B", "slug": "prisma-migration-safety", "reason": "检测到 Prisma 依赖，建议补充数据库迁移与回滚安全 Rule"},
-    "playwright": {"track": "C", "slug": "e2e-verification", "reason": "检测到 Playwright 依赖，建议补充端到端浏览器验收 Skill"},
-    "fastapi": {"track": "B", "slug": "api-contract-safety", "reason": "检测到 FastAPI 依赖，建议补充 API Schema 与错误码契约 Rule"},
+    "three": {"track": "C", "slug": "3d-lookdev", "reason": "Detected Three.js dependency; consider adding a 3D PBR/lighting & camera verification Skill"},
+    "i18next": {"track": "C", "slug": "i18n-discipline", "reason": "Detected i18next dependency; consider adding a bilingual dictionary & overflow verification Skill"},
+    "prisma": {"track": "B", "slug": "prisma-migration-safety", "reason": "Detected Prisma dependency; consider adding a database migration & rollback safety Rule"},
+    "playwright": {"track": "C", "slug": "e2e-verification", "reason": "Detected Playwright dependency; consider adding an end-to-end browser verification Skill"},
+    "fastapi": {"track": "B", "slug": "api-contract-safety", "reason": "Detected FastAPI dependency; consider adding an API schema & error-code contract Rule"},
 }
 
 
@@ -145,7 +145,7 @@ def scan_gaps(root: Path) -> dict[str, Any]:
                         "source": "git_fix_hotspot",
                         "track": "B",
                         "suggested_id": slug,
-                        "reason": f"目录 {scope} 近期出现 {hotspot['count']} 次 fix 提交，建议补充防复发规则或静态门禁",
+                        "reason": f"Scope {scope} had {hotspot['count']} recent fix commits; consider adding a regression Rule or static gate",
                     }
                 )
 
@@ -205,10 +205,10 @@ def scaffold_item(
     approve_stable: bool = False,
 ) -> dict[str, Any]:
     if not SLUG_RE.match(slug):
-        raise ValueError(f"slug 必须为 kebab-case: {slug}")
+        raise ValueError(f"slug must be kebab-case: {slug}")
     if (scope == "always" or tier == "stable") and not approve_stable:
         raise PermissionError(
-            "安全护栏拦截：创建 always_on 或 stable 底线规则必须经人确认并显式传入 --approve-stable"
+            "Safety guardrail: creating an always-on or stable rule requires explicit human confirmation via --approve-stable"
         )
 
     root = root.resolve()
@@ -258,7 +258,7 @@ def scaffold_item(
             created.append(f"{info['pack_rel']}/benchmarks/cases/*-{slug}/")
 
         next_steps.append(
-            f"人工审阅 {cand_path.relative_to(root)} 后，将规则项写入 {info['pack_rel']}/constitution.rules.json 并运行 ./.agents/kit/scripts/ai-gates/run_benchmarks.sh 验证生效"
+            f"Review {cand_path.relative_to(root)}, merge the rule into {info['pack_rel']}/constitution.rules.json, and run ./.agents/kit/scripts/ai-gates/run_benchmarks.sh"
         )
 
     elif track == "B":
@@ -404,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--root", default=".")
     common.add_argument("--json", action="store_true")
 
-    parser = argparse.ArgumentParser(description="三轨 Rule/Skill 自动扫描、脚手架、门禁校验与一键同步", parents=[common])
+    parser = argparse.ArgumentParser(description="Three-track Rule/Skill gap scanner, scaffolder, validator, and adapter sync", parents=[common])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("scan", parents=[common])
     sub.add_parser("validate", parents=[common])
@@ -417,11 +417,11 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--desc", default=None)
     sc.add_argument("--scope", choices=("on_demand", "always"), default="on_demand")
     sc.add_argument("--tier", choices=("experimental", "evolvable", "stable"), default="experimental")
-    sc.add_argument("--globs", action="append", default=None, help="B 轨按需触发文件 glob（可逗号分隔或重复传入）")
+    sc.add_argument("--globs", action="append", default=None, help="Track B on-demand path globs (comma-separated or repeatable)")
     sc.add_argument("--pattern", default=None)
     sc.add_argument("--seed-line", default=None)
     sc.add_argument("--seed-file", default="src/example.ts")
-    sc.add_argument("--path-glob", dest="path_globs", action="append", default=None, help="A 轨规则限定路径 glob（如 src/**/*.ts，可重复传入）")
+    sc.add_argument("--path-glob", dest="path_globs", action="append", default=None, help="Track A rule path globs (e.g. src/**/*.ts, repeatable)")
     sc.add_argument("--approve-stable", action="store_true")
 
     args = parser.parse_args(argv)
@@ -430,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "scan":
             data = scan_gaps(root)
-            OUTPUT.emit(OUTPUT.result("passed", "KIT_SUPPLEMENT_SCANNED", "规范缺口与退化扫描完成", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result("passed", "KIT_SUPPLEMENT_SCANNED", "Gap and degradation scan completed", data), json_mode=args.json)
             return 0
         if args.cmd == "scaffold":
             data = scaffold_item(
@@ -448,19 +448,19 @@ def main(argv: list[str] | None = None) -> int:
                 path_globs=args.path_globs,
                 approve_stable=args.approve_stable,
             )
-            OUTPUT.emit(OUTPUT.result("passed", "KIT_SUPPLEMENT_SCAFFOLDED", f"已生成 {data['track']} 轨脚手架: {data['slug']}", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result("passed", "KIT_SUPPLEMENT_SCAFFOLDED", f"Scaffolded Track {data['track']}: {data['slug']}", data), json_mode=args.json)
             return 0
         if args.cmd == "validate":
             data = validate_pack(root)
             code = "KIT_SUPPLEMENT_VALID" if data["passed"] else "KIT_SUPPLEMENT_INVALID"
             status = "passed" if data["passed"] else "failed"
-            OUTPUT.emit(OUTPUT.result(status, code, "门禁验证通过" if data["passed"] else "门禁验证未通过", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result(status, code, "Pack validation passed" if data["passed"] else "Pack validation failed", data), json_mode=args.json)
             return 0 if data["passed"] else 1
         if args.cmd == "apply":
             data = apply_sync(root)
             code = "KIT_SUPPLEMENT_APPLIED" if data["passed"] else "KIT_SUPPLEMENT_APPLY_INVALID"
             status = "passed" if data["passed"] else "failed"
-            OUTPUT.emit(OUTPUT.result(status, code, "已同步 AGENTS.md、rule-tiers 与四端适配层" if data["passed"] else "同步后门禁未通过", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result(status, code, "Synced AGENTS.md, rule-tiers, and four-IDE adapters" if data["passed"] else "Validation failed after sync", data), json_mode=args.json)
             return 0 if data["passed"] else 1
     except PermissionError as exc:
         OUTPUT.emit(OUTPUT.result("failed", "KIT_SUPPLEMENT_APPROVAL_REQUIRED", str(exc), {"errors": [str(exc)]}), json_mode=args.json)

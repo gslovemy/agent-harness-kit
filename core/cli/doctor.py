@@ -89,19 +89,19 @@ def validate(root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="检查 Kit 版本协议和项目包兼容性")
+    parser = argparse.ArgumentParser(description="Validate Kit version contract and project-pack compatibility")
     parser.add_argument("--root", default=".")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     errors = validate(Path(args.root).resolve())
     if errors:
         OUTPUT.emit(
-            OUTPUT.result("failed", "KIT_DOCTOR_FAILED", "Kit 兼容性检查失败", {"errors": errors}),
+            OUTPUT.result("failed", "KIT_DOCTOR_FAILED", "Kit compatibility check failed", {"errors": errors}),
             json_mode=args.json,
         )
         return 1
     OUTPUT.emit(
-        OUTPUT.result("passed", "KIT_DOCTOR_OK", "Kit 兼容性检查通过", {"root": str(Path(args.root).resolve())}),
+        OUTPUT.result("passed", "KIT_DOCTOR_OK", "Kit compatibility check passed", {"root": str(Path(args.root).resolve())}),
         json_mode=args.json,
     )
     return 0

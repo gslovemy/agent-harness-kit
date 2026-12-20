@@ -56,7 +56,7 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 status = "passed" if status_code == 0 else "failed"
 code = "KIT_QUALITY_GATE_OK" if status_code == 0 else "KIT_QUALITY_GATE_FAILED"
-module.emit(module.result(status, code, "质量门禁通过" if status_code == 0 else "质量门禁失败", {"log": log}), json_mode=True)
+module.emit(module.result(status, code, "Quality gate passed" if status_code == 0 else "Quality gate failed", {"log": log}), json_mode=True)
 PY
   exit "$GATE_STATUS"
 fi

@@ -1,0 +1,8 @@
+--- a/src/checkout.ts
++++ b/src/checkout.ts
+@@ -10,3 +10,4 @@ export function submitOrder(orderId: string) {
+   console.log("legacy debug log — untouched by this PR");
+   const receipt = charge(orderId);
++  console.log("new debug leak added by AI:", receipt);
+   return receipt;
+ }

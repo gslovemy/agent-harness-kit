@@ -121,36 +121,44 @@ def _apply_upgrades_in_workspace(
     l3_alerts: list[str] = []
     changed = False
 
-    # Classify L3 alerts (never auto-edit)
+    # Classify L3 alerts (never auto-edit; match both English and legacy Chinese messages)
     for err in scan["degradations"]:
-        if "常驻规则" in err or "Skill 体积超标" in err:
+        if any(
+            k in err
+            for k in (
+                "Always-on rule",
+                "Skill size exceeds budget",
+                "常驻规则",
+                "Skill 体积超标",
+            )
+        ):
             l3_alerts.append(err)
     if (demote.get("journal_files") or 0) >= 2:
         for dead in demote.get("dead_rules") or []:
-            l3_alerts.append(f"死规则候选（零命中）: {dead['id']} — 需人工确认退役")
+            l3_alerts.append(f"Dead rule candidate (zero hits): {dead['id']} — human confirmation required to retire")
     for rule_m in measure.get("rules") or []:
         if rule_m.get("trend") == "up":
-            l3_alerts.append(f"后验复发率上升: {rule_m['id']} ({rule_m['before']}→{rule_m['after']}) — 建议复核规则有效性")
+            l3_alerts.append(f"Recurrence trend rising: {rule_m['id']} ({rule_m['before']}->{rule_m['after']}) — review rule effectiveness")
 
     # Execute L1 deterministic repairs if mode != report_only
     if mode in {"l1_auto", "l1_auto_l2_pr"}:
         if declared_ver and declared_ver != current_kit_ver:
             if UPGRADE.update_version(meta_path, current_kit_ver):
-                l1_actions.append(f"已同步 kit.version: {declared_ver} → {current_kit_ver}")
+                l1_actions.append(f"Synced kit.version: {declared_ver} -> {current_kit_ver}")
                 changed = True
 
         needs_ssot_or_adapter = bool(scan["adapter_errors"]) or any(
-            "SSOT 漏登记" in e for e in scan["degradations"]
+            ("SSOT missing entry" in e or "SSOT 漏登记" in e) for e in scan["degradations"]
         )
         if needs_ssot_or_adapter:
             SUPPLEMENT.apply_sync(work_root)
-            l1_actions.append("已重建四端适配层并同步 AGENTS.md 路由表与 rule-tiers.json")
+            l1_actions.append("Recompiled four-IDE adapters and synced AGENTS.md + rule-tiers.json")
             changed = True
     else:
         if declared_ver and declared_ver != current_kit_ver:
-            l1_actions.append(f"[只读发现] kit.version 漂移: {declared_ver} → {current_kit_ver}")
+            l1_actions.append(f"[report-only] kit.version drift: {declared_ver} -> {current_kit_ver}")
         for err in scan["adapter_errors"]:
-            l1_actions.append(f"[只读发现] 适配层漂移: {err}")
+            l1_actions.append(f"[report-only] adapter drift: {err}")
 
     # Execute L2 bounded experimental scaffolds when mode == l1_auto_l2_pr
     ratchet_evals: list[dict[str, Any]] = []
@@ -178,16 +186,16 @@ def _apply_upgrades_in_workspace(
                         ratchet_evals.append({"slug": gap["suggested_id"], **ev})
                         if not ev["accepted"]:
                             shutil.rmtree(pack / "skills" / gap["suggested_id"], ignore_errors=True)
-                            l2_actions.append(f"[棘轮回滚] 新建 Skill {gap['suggested_id']} 未通过质量门禁 (score={ev['after_score']})")
+                            l2_actions.append(f"[ratchet rollback] New skill {gap['suggested_id']} failed quality gate (score={ev['after_score']})")
                             continue
                     SUPPLEMENT.apply_sync(work_root)
-                    l2_actions.append(f"已补充 {gap['track']} 轨 experimental 规范: {gap['suggested_id']} ({', '.join(sc['created'])})")
+                    l2_actions.append(f"Scaffolded Track {gap['track']} experimental item: {gap['suggested_id']} ({', '.join(sc['created'])})")
                     changed = True
                 except (FileExistsError, ValueError, PermissionError) as exc:
-                    l2_actions.append(f"[跳过] {gap['suggested_id']}: {exc}")
+                    l2_actions.append(f"[skipped] {gap['suggested_id']}: {exc}")
     else:
         for gap in scan["gaps"]:
-            l2_actions.append(f"[只读建议] {gap['track']} 轨 `{gap['suggested_id']}`: {gap['reason']}")
+            l2_actions.append(f"[report-only] Track {gap['track']} `{gap['suggested_id']}`: {gap['reason']}")
 
     # Ratchets 1 & 2: Final deterministic verification
     post_val = SUPPLEMENT.validate_pack(work_root)
@@ -334,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
                     and DRIVERS.HOOK_START in (root / ".git/hooks/post-merge").read_text(encoding="utf-8", errors="ignore"),
                 },
             }
-            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_STATUS", "巡检状态已获取", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_STATUS", "Patrol status retrieved", data), json_mode=args.json)
             return 0
 
         if args.cmd == "enable":
@@ -348,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
                 git_merge_interval=int(patrol_cfg.get("git_merge_interval") or "10"),
                 launchd_dir=Path(args.launchd_dir) if args.launchd_dir else None,
             )
-            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_ENABLED", f"已启用巡检驱动: {args.driver}", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_ENABLED", f"Enabled patrol driver: {args.driver}", data), json_mode=args.json)
             return 0
 
         if args.cmd == "disable":
@@ -359,7 +367,7 @@ def main(argv: list[str] | None = None) -> int:
                 driver=args.driver,
                 launchd_dir=Path(args.launchd_dir) if args.launchd_dir else None,
             )
-            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_DISABLED", f"已停用巡检驱动: {args.driver}", data), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result("passed", "KIT_PATROL_DISABLED", f"Disabled patrol driver: {args.driver}", data), json_mode=args.json)
             return 0
 
         if args.cmd == "run":
@@ -372,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             status = "passed" if report["ratchet_passed"] else "failed"
             code = "KIT_PATROL_OK" if report["ratchet_passed"] else "KIT_PATROL_RATCHET_FAILED"
-            OUTPUT.emit(OUTPUT.result(status, code, "巡检执行完成", report), json_mode=args.json)
+            OUTPUT.emit(OUTPUT.result(status, code, "Patrol run completed", report), json_mode=args.json)
             return 0 if report["ratchet_passed"] else 1
     except (FileNotFoundError, ValueError, RuntimeError, OSError) as exc:
         OUTPUT.emit(OUTPUT.result("failed", "KIT_PATROL_FAILED", str(exc), {"errors": [str(exc)]}), json_mode=args.json)

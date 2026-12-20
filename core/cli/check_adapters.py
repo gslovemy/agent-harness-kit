@@ -33,21 +33,21 @@ def _load_resolver(root: Path):
     for path in candidates:
         if path.is_file():
             return _load("kit_resolve_pack_check_adapters", path)
-    raise FileNotFoundError("缺少 resolve_pack.py，无法发现项目包")
+    raise FileNotFoundError("Missing resolve_pack.py; cannot discover project pack")
 
 
 def _check_link(root: Path, rel: str, expected: Path, errors: list[str]) -> None:
     path = root / rel
     if not path.is_symlink():
-        errors.append(f"缺少适配软链或不是软链: {rel}")
+        errors.append(f"Missing or non-symlink adapter: {rel}")
         return
     try:
         actual = path.resolve(strict=True)
     except FileNotFoundError:
-        errors.append(f"适配软链断链: {rel}")
+        errors.append(f"Broken adapter symlink: {rel}")
         return
     if actual != expected.resolve():
-        errors.append(f"适配软链目标错误: {rel} -> {actual}（期望 {expected}）")
+        errors.append(f"Wrong adapter symlink target: {rel} -> {actual} (expected {expected})")
 
 
 def _check_directory_links(root: Path, directory: str, source: Path, errors: list[str]) -> None:
@@ -70,23 +70,23 @@ def _check_compiled_or_link(
         _check_link(root, rel, source, errors)
         return
     if not path.is_file():
-        errors.append(f"缺少编译适配规则: {rel}")
+        errors.append(f"Missing compiled adapter rule: {rel}")
         return
     actual = path.read_text(encoding="utf-8")
     if actual != expected_compiled:
-        errors.append(f"适配规则与真源不一致（疑似手改或未同步）: {rel}")
+        errors.append(f"Compiled adapter out of sync with SSOT (hand-edited or stale): {rel}")
 
 
 def validate(root: Path, pack: Path) -> list[str]:
     errors: list[str] = []
     if not pack.is_dir():
-        return [f"项目包不存在: {pack}"]
+        return [f"Project pack does not exist: {pack}"]
     if not any((pack / name).is_dir() for name in ("skills", "agents", "rules")):
-        errors.append(f"项目包缺少 skills/agents/rules 至少一个目录: {pack}")
+        errors.append(f"Project pack missing skills/agents/rules directories: {pack}")
 
     claude = root / "CLAUDE.md"
     if not claude.is_file() or claude.read_text(encoding="utf-8") != "@AGENTS.md\n":
-        errors.append("CLAUDE.md 缺失或不是唯一入口 '@AGENTS.md'")
+        errors.append("CLAUDE.md is missing or does not equal '@AGENTS.md'")
 
     for name in ("skills", "agents"):
         source = pack / name
@@ -127,16 +127,24 @@ def validate(root: Path, pack: Path) -> list[str]:
                 )
 
     if cursor_rules_dir.is_dir():
-        actual_rules = {p.name for p in cursor_rules_dir.iterdir() if p.name != ".DS_Store"}
+        actual_rules = {
+            p.name
+            for p in cursor_rules_dir.iterdir()
+            if p.name != ".DS_Store" and (p.is_symlink() or COMPILER._is_kit_generated_file(p))
+        }
         for stale in sorted(actual_rules - expected_cursor):
-            errors.append(f"适配层存在陈旧规则: .cursor/rules/{stale}")
+            errors.append(f"Stale adapter rule: .cursor/rules/{stale}")
     elif expected_cursor:
-        errors.append("缺少适配目录: .cursor/rules")
+        errors.append("Missing adapter directory: .cursor/rules")
 
     if agy_rules_dir.is_dir():
-        actual_agy = {p.name for p in agy_rules_dir.iterdir() if p.name != ".DS_Store"}
+        actual_agy = {
+            p.name
+            for p in agy_rules_dir.iterdir()
+            if p.name != ".DS_Store" and (p.is_symlink() or COMPILER._is_kit_generated_file(p))
+        }
         for stale in sorted(actual_agy - expected_agy):
-            errors.append(f"Antigravity 适配层存在陈旧规则: .agents/rules/{stale}")
+            errors.append(f"Stale Antigravity adapter rule: .agents/rules/{stale}")
 
     hooks_source = pack / "hooks"
     hooks_dir = root / ".cursor/hooks"
@@ -148,19 +156,23 @@ def validate(root: Path, pack: Path) -> list[str]:
             expected_hooks.add(source.name)
             _check_link(root, f".cursor/hooks/{source.name}", source, errors)
     if hooks_dir.is_dir():
-        actual_hooks = {p.name for p in hooks_dir.iterdir() if p.name != ".DS_Store"}
+        actual_hooks = {
+            p.name
+            for p in hooks_dir.iterdir()
+            if p.name != ".DS_Store" and (p.is_symlink() or COMPILER._is_kit_generated_file(p))
+        }
         for stale in sorted(actual_hooks - expected_hooks):
-            errors.append(f"适配层存在陈旧 hook: .cursor/hooks/{stale}")
+            errors.append(f"Stale adapter hook: .cursor/hooks/{stale}")
     elif expected_hooks:
-        errors.append("缺少适配目录: .cursor/hooks")
+        errors.append("Missing adapter directory: .cursor/hooks")
 
     return errors
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="检查 AI 工具适配层是否来自项目包真源")
+    parser = argparse.ArgumentParser(description="Verify AI IDE adapters match the project pack SSOT")
     parser.add_argument("--root", default=".")
-    parser.add_argument("--json", action="store_true", help="emit stable JSON output")
+    parser.add_argument("--json", action="store_true", help="Emit stable JSON output")
     args = parser.parse_args(argv)
     root = Path(args.root).resolve()
     try:
@@ -170,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
     except (FileNotFoundError, ValueError) as exc:
         if args.json:
             OUTPUT.emit(
-                OUTPUT.result("failed", "KIT_ADAPTERS_INVALID", "无法解析项目包", {"errors": [str(exc)]}),
+                OUTPUT.result("failed", "KIT_ADAPTERS_INVALID", "Unable to resolve project pack", {"errors": [str(exc)]}),
                 json_mode=True,
             )
         else:
@@ -182,19 +194,19 @@ def main(argv: list[str] | None = None) -> int:
                 OUTPUT.result(
                     "failed",
                     "KIT_ADAPTERS_INVALID",
-                    "AI 适配层不完整或与真源不一致",
+                    "AI adapters are out of sync with the project pack SSOT",
                     {"errors": errors, "repair": "./scripts/ai-config/link_adapters.sh"},
                 ),
                 json_mode=True,
             )
         else:
-            print("FAIL: AI 适配层不完整或与真源不一致:")
+            print("FAIL: AI adapters are out of sync with the project pack SSOT:")
             for error in errors:
                 print(f"  - {error}")
-            print("请运行 ./scripts/ai-config/link_adapters.sh 重新生成")
+            print("Run ./scripts/ai-config/link_adapters.sh to recompile.")
         return 1
     OUTPUT.emit(
-        OUTPUT.result("passed", "KIT_ADAPTERS_OK", "AI 适配层与真源一致", {"pack": info["pack_rel"]}),
+        OUTPUT.result("passed", "KIT_ADAPTERS_OK", "AI adapters are in sync with project pack SSOT", {"pack": info["pack_rel"]}),
         json_mode=args.json,
     )
     return 0

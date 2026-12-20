@@ -239,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = OUTPUT.result(
             "failed",
             "KIT_CONTRACT_INVALID",
-            "Kit 与项目包契约校验失败",
+            "Kit and project-pack contract validation failed",
             {"errors": errors},
         )
         if args.json:
@@ -252,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         OUTPUT.result(
             "passed",
             "KIT_CONTRACT_OK",
-            "Kit 与项目包契约校验通过",
+            "Kit and project-pack contract validation passed",
             {"root": str(Path(args.root).resolve())},
         ),
         json_mode=args.json,

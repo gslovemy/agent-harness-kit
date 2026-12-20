@@ -24,7 +24,7 @@ OUTPUT = _load_output()
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="运行 Kit 与项目包兼容性测试")
+    parser = argparse.ArgumentParser(description="Run Kit and project-pack compatibility test suite")
     parser.add_argument("--root", default=".")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -40,12 +40,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if completed.returncode:
         payload = OUTPUT.result(
-            "failed", "KIT_COMPATIBILITY_FAILED", "兼容性测试失败",
+            "failed", "KIT_COMPATIBILITY_FAILED", "Compatibility tests failed",
             {"stdout": completed.stdout, "stderr": completed.stderr, "returncode": completed.returncode},
         )
     else:
         payload = OUTPUT.result(
-            "passed", "KIT_COMPATIBILITY_OK", "兼容性测试通过",
+            "passed", "KIT_COMPATIBILITY_OK", "Compatibility tests passed",
             {"stdout": completed.stdout, "stderr": completed.stderr},
         )
     OUTPUT.emit(payload, json_mode=args.json)
