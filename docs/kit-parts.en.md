@@ -3,7 +3,7 @@
 The Kit (`.agents/kit/`, standalone repo [agent-harness-kit](https://github.com/gslovemy/agent-harness-kit)) is a **business-agnostic AI engineering skeleton**.
 Business rules, financial logic, device UDIDs, and Swagger URLs **do not belong here** — they belong in `.agents/<project-id>/`.
 
-For a quick overview, see also "Kit Framework Breakdown" in your business repo's [doc/ai-engineering-quickstart.md](../../../doc/ai-engineering-quickstart.md).
+For a quick overview, see also [architecture.en.md](architecture.en.md) and the root [README.md](../README.md).
 
 ---
 
@@ -32,11 +32,11 @@ Below is a directory-by-directory breakdown: **What it does → How it connects 
 
 ### `VERSION`
 
-- **Purpose**: Semantic version of the Kit (e.g., `0.4.0`).
+- **Purpose**: Semantic version of the Kit (e.g., `0.5.0`).
 - **Mechanism**: `kit.version` in `project.meta.yaml` must match this file, verified by `check_ai_consistency.sh`.
 - **Why**: Vendored copies and submodules drift easily; without pinning versions, you lose track of which skeleton generation a repo uses.
 
-### `README.en.md` / `SUBMODULE.en.md`
+### `README.md` / `README.zh-CN.md` / `SUBMODULE.en.md`
 
 - **Purpose**: How to adopt (submodule / tarball) and why never to submodule an entire business repo.
 - **Why**: Keeps onboarding instructions inside the repo rather than buried in chat history.
@@ -62,7 +62,7 @@ Not auto-loaded into Cursor (unless copied into the project pack). **Purpose is 
 | ---- | ------- | -------------- |
 | `architecture.en.md` | Kit / Project Pack / Thin Adapter data flow | Helps newcomers grasp "SSOT vs. symlinks" first |
 | `review-layers.en.md` | Layer A/B/C review & `C → A` flywheel | Prevents treating LLM review as the sole gate |
-| `risk-tier.md` | Plan L0–L3 tiers & when human confirmation is required | Agents must not code finance/auth changes unconfirmed |
+| `risk-tier.md` *(ZH)* | Plan L0–L3 tiers & when human confirmation is required | Agents must not code finance/auth changes unconfirmed |
 | `portability.en.md` | Conventions for migrating to other language repos | Scripts must not hardcode project names |
 | `evolution.en.md` | Bounded self-evolution: observe → propose → human confirm | Prevents models from silently altering the constitution |
 | `kit-parts.en.md` | This document: component manual | Complements the Quickstart |
@@ -91,13 +91,13 @@ Not auto-loaded into Cursor (unless copied into the project pack). **Purpose is 
 - **Mechanism**: `feature-pipeline` invokes them via Task/subagent; outputs must conform to `schemas/`.
 - **Why split into two read-only roles**: One agent exploring and coding simultaneously skips confirmation and treats "the first file seen" as the design. Read-only + YAML puts the brakes on before coding starts.
 
-Files like `noah-scout.md` in a project pack are **instances** (with repo-specific paths); the Kit provides neutral templates.
+Files like `<project>-scout.md` in a project pack are **instances** (with repo-specific paths); the Kit provides neutral templates.
 
 ---
 
 ## `skills/` — Universal Workflow Skeletons
 
-Skill = SOP with trigger phrases. The Kit only stores **skeletons forkable by any language**; project packs add prefixes (e.g., `noah-qa-handoff`) and wire in device/ticket tools.
+Skill = SOP with trigger phrases. The Kit only stores **skeletons forkable by any language**; project packs add prefixes (e.g., `app-qa-handoff`) and wire in device/ticket tools.
 
 | Skill | Purpose | Why Standalone |
 | ----- | ------- | -------------- |
@@ -109,6 +109,9 @@ Skill = SOP with trigger phrases. The Kit only stores **skeletons forkable by an
 | `arch-de-entropy` | Repo/module-wide architectural de-entropy, normalization & complexity governance (explicit trigger, paired with `/goal`) | High-privilege multi-round refactoring loops must be isolated from daily pipelines |
 | `ui-parity` | High-fidelity UI/Canvas/3D quantitative capture & dual-track parity (paired with `ui-parity` extension) | Enforces measure-first before coding; avoids eyeballing styles and breaking visual consistency |
 | `web-handoff` | Local ↔ Web LLM packaging handoff & whitelist write-back (paired with `web-handoff` extension) | Offloads heavy initial drafting and bulk fixes to web LLMs while strictly whitelisting local writes |
+| `kit-bootstrap` | Guides the agent through `bootstrap.py` repository onboarding | Lowers cold-start friction for new repos |
+| `kit-supplement` | Pairs with `supplement.py` to read Git fix hotspots and author domain rules/gates | Bridges zero-token scaffolding to domain-specific guardrails |
+| `kit-patrol` | Pairs with `patrol.py` periodic anti-drift checks (installed with `patrol` extension) | Prevents silent rule degradation over time |
 
 `feature-pipeline/references/` contains **templates**: `routing.template.md` and `project-map.template.md`.
 **Why templates**: Routing tables and module maps differ per product; the Kit cannot hardcode `lib/features/finance`.
@@ -125,7 +128,19 @@ Specialists (design specs, i18n, packet capture) are **intentionally excluded fr
 
 ---
 
-## `project-pack.template/` — Empty Project Pack for New Repos
+## `core/`, `extensions/` & `templates/` — Core Platform Layers (v0.5)
+
+Machine-readable manifest in [`kit.layout.json`](../kit.layout.json):
+
+- **`core/`**: Stable platform layer (`core/schemas/` JSON Schemas, `core/contracts/`, and zero-dep Python CLIs including `bootstrap.py`, `adapter_compile.py`, `token_budget_gate.py`, `contract_gate.py`, `doctor.py`, and `supplement.py`).
+- **`extensions/`**: Opt-in pluggable modules (`patrol`, `web-handoff`, `ui-parity`, `sdlc-trace`, `metrics`, `evolution`, `benchmarks`, `review-orchestration`).
+- **`templates/`**: Stack templates (`generic`, `TypeScript`, `Python`, `Flutter`) and rule preset packs (`packs/universal`, `packs/frontend-ts`). Top-level `project-pack.template` is a backward-compatible symlink to `templates/generic`.
+
+Primary entrypoint: `scripts/install_to_project.sh <repo>` (wraps `core/cli/bootstrap.py`, supporting `--dry-run`, `--update`, and `--uninstall`); `scripts/install_into_repo.sh` remains available as the underlying script installer.
+
+---
+
+## `templates/generic/` (symlink `project-pack.template/`) — Empty Project Pack for New Repos
 
 `init_project_pack.sh <id>` copies this directory to `.agents/<id>/`, then you fill in:
 
@@ -158,7 +173,7 @@ Install entrypoint: `install_into_repo.sh` (does not overwrite existing GitHub w
 
 | File | Purpose | Why |
 | ---- | ------- | --- |
-| `ai-config/resolve_pack.py` | Reads `AGENTS_PACK` / `AGENTS_PROJECT_ID` / unique `project.meta.yaml` | Scripts must never hardcode `noah-app` |
+| `ai-config/resolve_pack.py` | Reads `AGENTS_PACK` / `AGENTS_PROJECT_ID` / unique `project.meta.yaml` | Scripts must never hardcode a specific project name |
 | `ai-config/resolve_pack.shim.py` | Business repo `scripts/ai-config/resolve_pack.py` forwards only to the kit implementation | Avoids two drifting implementations; `export_kit` forbids overwriting kit SSOT with the shim |
 
 ### Thin Adapters & Distribution

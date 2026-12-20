@@ -7,7 +7,7 @@ Other teams should **not copy the entire business repository**. Only bring over 
 | Layer | Purpose | Never Hardcode |
 | ----- | ------- | -------------- |
 | Pack Discovery | `resolve_pack.py` reads `.agents/<id>/project.meta.yaml` | Project name / language |
-| Thin Adapters | `link_adapters.sh` symlinks by pack path | `noah-app` |
+| Thin Adapters | `link_adapters.sh` symlinks by pack path | Specific project name |
 | Quality Gates | `constitution_scan` + `quality_gate` `analyze_cmd` | `flutter analyze` |
 | Benchmarks | `run_benchmarks.sh` + optional `benchmarks/extra.sh` | Business cases |
 | CI Templates | `pr-gate` / `skill-tests` workflow templates | Toolchain setup |
@@ -17,26 +17,25 @@ Other teams should **not copy the entire business repository**. Only bring over 
 
 Business rules, finance/auth policies, i18n, and device UDIDs **stay in the project pack**, never in the Kit.
 
-## 5 Steps for a New Repository
+## Quick Onboarding for a New Repository
+
+Recommended one-command bootstrap (preview first with `--dry-run`):
 
 ```bash
-# 1. Attach the kit (submodule or tarball, see SUBMODULE.en.md)
-git submodule add git@github.com:gslovemy/agent-harness-kit.git .agents/kit
+# 1. Attach the kit as a submodule (see SUBMODULE.en.md)
+git submodule add https://github.com/gslovemy/agent-harness-kit.git .agents/kit
 
-# 2. Install universal scripts into your repo's scripts/
-.agents/kit/scripts/install_into_repo.sh
+# 2. Preview read-only, then bootstrap project pack, four-IDE adapters & gates
+python3 .agents/kit/core/cli/bootstrap.py --root . --auto --dry-run
+python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 
-# 3. Initialize project pack (copies sample constitution + example bench case)
-./scripts/ai-config/init_project_pack.sh my-app
-
-# 4. Edit AGENTS.md / rules / analyze_cmd, then build thin adapters
-./scripts/ai-config/link_adapters.sh
-
-# 5. Verify all gates pass
-./scripts/ai-config/check_ai_consistency.sh
+# 3. Verify all gates pass
+python3 .agents/kit/core/cli/contract_gate.py --root . --json
 ./scripts/ai-gates/run_benchmarks.sh
 ./scripts/ai-gates/quality_gate.sh --skip-analyze
 ```
+
+For manual step-by-step setup (legacy flow): `.agents/kit/scripts/install_into_repo.sh` → `./scripts/ai-config/init_project_pack.sh my-app` → `./scripts/ai-config/link_adapters.sh`.
 
 Multi-pack coexistence (monorepo):
 
@@ -73,7 +72,7 @@ The repository's `scripts/ai-config/resolve_pack.py` **must be a shim**; the act
 
 ## Do Not
 
-- Hardcode `noah-app`, Flutter, Lokalise, or device UDIDs into kit scripts
+- Hardcode a specific project name, Flutter, Lokalise, or device UDIDs into kit scripts
 - Hand-write rule prose in `.cursor/rules` (only symlinks are allowed)
 - Assume Cursor Plugin is mandatory (consistency skips plugin checks when absent)
 - Overwrite `resolve_pack.py` inside the kit with the shim from `scripts/`

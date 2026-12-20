@@ -3,7 +3,7 @@
 Kit（`.agents/kit/`，独立仓 [agent-harness-kit](https://github.com/gslovemy/agent-harness-kit)）是 **与业务无关的 AI 工程骨架**。
 业务规则、资金、真机 UDID、Swagger URL **不放这里**，放 `.agents/<project-id>/`。
 
-人读总览也可看业务仓 [doc/ai-engineering-quickstart.md](../../../doc/ai-engineering-quickstart.md) 中「Kit 框架拆解」。
+人读总览也可看 [architecture.md](architecture.md) 与根目录 [README.zh-CN.md](../README.zh-CN.md)。
 
 ---
 
@@ -32,11 +32,11 @@ Kit          可复制的方法 + 脚本 + 空模板     → 多仓库共享、�
 
 ### `VERSION`
 
-- **作用**：Kit 语义版本（如 `0.4.0`）。
+- **作用**：Kit 语义版本（如 `0.5.0`）。
 - **机制**：`project.meta.yaml` 的 `kit.version` 必须与它相同，`check_ai_consistency.sh` 会比对。
 - **为什么**：vendor 副本和 submodule 容易漂；没有钉版本就不知道业务仓用的是哪一代骨架。
 
-### `README.md` / `SUBMODULE.md`
+### `README.md` / `README.zh-CN.md` / `SUBMODULE.md`
 
 - **作用**：怎么接入（submodule / tarball）、不要 submodule 整个业务仓。
 - **为什么**：接入方式写进仓内，避免只存在某次聊天里。
@@ -91,13 +91,13 @@ Kit          可复制的方法 + 脚本 + 空模板     → 多仓库共享、�
 - **机制**：feature-pipeline 用 Task/subagent 调用它们；输出应符合 `schemas/`。
 - **为什么拆成两个只读角色**：一个人边侦察边写，会跳过确认、把「看到的第一个文件」当成方案。只读 + YAML 才能在编码前刹车。
 
-项目包里的 `noah-scout.md` 等是 **实例**（可加本仓路径）；kit 里是中性模板。
+项目包里的 `<project>-scout.md` 等是 **实例**（可加本仓路径）；kit 里是中性模板。
 
 ---
 
 ## `skills/` — 通用作业流程骨架
 
-Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；项目包改名前缀（如 `noah-qa-handoff`）并补设备、工单工具。
+Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；项目包改名前缀（如 `app-qa-handoff`）并补设备、工单工具。
 
 | Skill | 作用 | 为什么独立存在 |
 | ---- | ---- | ---- |
@@ -109,6 +109,9 @@ Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；�
 | `arch-de-entropy` | 全仓/模块系统性架构降熵、归一与复杂度治理（显式触发，配 `/goal`） | 高权限多轮重构闭环须与日常流水线隔离防误触发 |
 | `ui-parity` | 高保真 UI/Canvas/3D 量化采集与双轨对拍（配 `ui-parity` 扩展） | 强制先采数再编码，避免凭肉眼估算样式与破坏视觉一致 |
 | `web-handoff` | 本地 ↔ 网页大模型打包接力与白名单落盘（配 `web-handoff` 扩展） | 把重文本首版编码与大头修复外包，本地严控路径白名单 |
+| `kit-bootstrap` | 引导 AI 配合 `bootstrap.py` 完成跨语言冷启动与项目包初始化 | 降低新仓首次接入的试错成本 |
+| `kit-supplement` | 配合 `supplement.py` 精读 Git 高频 fix 热点，补齐业务专属规则与门禁 | 让零 Token 骨架快速贴合具体业务域 |
+| `kit-patrol` | 配合 `patrol.py` 周期巡检与防劣化棘轮维护（启用 `patrol` 扩展时装配） | 避免规则随版本演进静默退化 |
 
 `feature-pipeline/references/` 里是 **模板**：`routing.template.md`、`project-map.template.md`。
 **为什么是 template**：分流表、模块地图每个产品不同，kit 不能写死 `lib/features/finance`。
@@ -125,7 +128,19 @@ Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；�
 
 ---
 
-## `project-pack.template/` — 新仓库的空项目包
+## `core/`、`extensions/` 与 `templates/` — v0.5 核心平台三层
+
+详见根目录 [`kit.layout.json`](../kit.layout.json)：
+
+- **`core/`**：稳定契约层（`core/schemas/` JSON Schema、`core/contracts/` 协议文档、`core/cli/` 零依赖 Python CLI，如 `bootstrap.py`、`adapter_compile.py`、`token_budget_gate.py`、`contract_gate.py`、`doctor.py`、`supplement.py`）。
+- **`extensions/`**：按需启用的可选扩展（`patrol`、`web-handoff`、`ui-parity`、`sdlc-trace`、`metrics`、`evolution`、`benchmarks`、`review-orchestration`）。
+- **`templates/`**：多语言项目包模板（`generic`、`TypeScript`、`Python`、`Flutter`）及规则预设包（`packs/universal`、`packs/frontend-ts`）。顶层 `project-pack.template` 是指向 `templates/generic` 的向后兼容软链。
+
+主安装入口为 `scripts/install_to_project.sh <repo>`（内部调用 `core/cli/bootstrap.py`，支持 `--dry-run`、`--update` 与 `--uninstall`）；`scripts/install_into_repo.sh` 作为底层脚本同步器保留兼容。
+
+---
+
+## `templates/generic/`（兼容软链 `project-pack.template/`）— 新仓库的空项目包
 
 `init_project_pack.sh <id>` 整目录复制为 `.agents/<id>/`，再填：
 
@@ -158,7 +173,7 @@ Skill = 带触发词的 SOP。Kit 只放 **各语言都能 fork 的骨架**；�
 
 | 文件 | 作用 | 为什么 |
 | ---- | ---- | ---- |
-| `ai-config/resolve_pack.py` | 读 `AGENTS_PACK` / `AGENTS_PROJECT_ID` / 唯一 `project.meta.yaml` | 脚本禁止写死 `noah-app` |
+| `ai-config/resolve_pack.py` | 读 `AGENTS_PACK` / `AGENTS_PROJECT_ID` / 唯一 `project.meta.yaml` | 脚本禁止写死具体项目名 |
 | `ai-config/resolve_pack.shim.py` | 业务仓 `scripts/ai-config/resolve_pack.py` 只转发到 kit 实现 | 避免两份实现漂移；`export_kit` 禁止用 shim 盖掉 kit 真源 |
 
 ### 薄壳与分发

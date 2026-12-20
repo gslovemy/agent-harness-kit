@@ -1,63 +1,72 @@
 # 将 Kit 作为独立仓库 / Submodule 使用
 
-独立仓：**https://github.com/gslovemy/agent-harness-kit**（SSH：`git@github.com:gslovemy/agent-harness-kit.git`）
+独立仓：**https://github.com/gslovemy/agent-harness-kit**（SSH：`git@github.com:gslovemy/agent-harness-kit.git`）。
 
-本 monorepo 仍保留一份 `.agents/kit/` 便于对照；**其它项目请用 submodule，不要复制整份 noah-app**。
+其它项目只需引入 **kit 本身** 到 `.agents/kit/`；项目专属规则、Skill、宪法与本地密钥统一留在各业务仓的 `.agents/<project-id>/` 项目包中。
 
-## 方式 A：导出 tarball（最快）
+## 方式 A：Git Submodule（推荐）
 
-在 noah-app 仓：
-
-```bash
-./scripts/ai-config/export_kit.sh
-# → ../agent-harness-kit-<version>-<date>.tar.gz
-```
-
-目标仓库：
+在目标业务仓库根目录执行：
 
 ```bash
 mkdir -p .agents
-tar -xzf agent-harness-kit-*.tar.gz -C /tmp
-cp -R /tmp/agent-harness-kit/kit .agents/kit
-.agents/kit/scripts/install_into_repo.sh
-./scripts/ai-config/init_project_pack.sh my-app
-```
-
-## 方式 B：Git Submodule（推荐）
-
-新项目：
-
-```bash
-mkdir -p .agents
-git submodule add git@github.com:gslovemy/agent-harness-kit.git .agents/kit
+git submodule add https://github.com/gslovemy/agent-harness-kit.git .agents/kit
 git submodule update --init --recursive
-.agents/kit/scripts/install_into_repo.sh
-./scripts/ai-config/init_project_pack.sh <project-id>
+python3 .agents/kit/core/cli/bootstrap.py --root . --auto
 ```
 
-kit 仓根目录即 kit 内容（`README.md`、`docs/`、`skills/`…），不是再套一层 `kit/`。
+先只读预览（不写任何文件）：
 
-3. 在项目包记录：`project.meta.yaml` → `kit.version` 与 submodule commit 对齐
-
-## 方式 C：同 monorepo 多项目
-
+```bash
+python3 .agents/kit/core/cli/bootstrap.py --root . --auto --dry-run
 ```
+
+Kit 仓根目录即 kit 内容（`README.md`、`core/`、`docs/`、`skills/`…），不要再套一层 `kit/`。
+
+## 方式 B：一键拷贝安装（无需 Submodule）
+
+```bash
+git clone --depth 1 https://github.com/gslovemy/agent-harness-kit.git /tmp/ahk
+/tmp/ahk/scripts/install_to_project.sh /path/to/your-repo --dry-run
+/tmp/ahk/scripts/install_to_project.sh /path/to/your-repo
+rm -rf /tmp/ahk
+```
+
+## 方式 C：同 Monorepo 多项目
+
+```text
 monorepo/
-├── .agents/kit/           # 共享（或 submodule）
-├── apps/noah-app/.agents/noah-app/
-└── apps/other/.agents/other/
+├── .agents/kit/                # 共享（或 git submodule）
+├── apps/web/.agents/web/
+└── apps/api/.agents/api/
 ```
 
-各 app 自有 `project.meta.yaml` + `constitution.rules.json`，共用 kit 骨架。
+各 app 自有 `project.meta.yaml` + `constitution.rules.json`，共用 `.agents/kit/` 骨架。
 
 ## 升级 Kit
 
-1. 独立仓改完 push；业务仓 `cd .agents/kit && git pull`
-2. 或更新 noah-app 内 vendor 副本后 `export_kit.sh`
-3. 更新 `project.meta.yaml` 的 `kit.version`
-4. 检查 `PROJECT-CHECKLIST.md` 附「与 Kit 差异」
-5. 跑 `scripts/ai-gates/tests/` + 项目 `quality_gate.sh`
+1. 拉取最新 submodule：`cd .agents/kit && git pull`
+2. 安全增量同步（保留已有业务规则、自定义 Skill 与宪法）：
+   ```bash
+   .agents/kit/scripts/install_to_project.sh . --update
+   ```
+3. 运行确定性门禁验收：
+   ```bash
+   python3 .agents/kit/core/cli/contract_gate.py --root . --json
+   python3 .agents/kit/core/cli/token_budget_gate.py --root . --json
+   python3 .agents/kit/core/cli/check_adapters.py --root . --json
+   ```
 
-## 不要 submodule 整个 noah-app
+## 安全卸载 Submodule
 
-只 submodule **kit**；项目包（rules/skills/密钥）留在各业务仓库。
+1. 先预览并卸载 Kit 托管薄壳与脚本（默认保留业务包 `.agents/<project-id>/` 与 `AGENTS.md`）：
+   ```bash
+   .agents/kit/scripts/install_to_project.sh . --uninstall --dry-run
+   .agents/kit/scripts/install_to_project.sh . --uninstall
+   ```
+2. 按标准 Git 流程移除 submodule：
+   ```bash
+   git submodule deinit -f .agents/kit
+   git rm -f .agents/kit
+   rm -rf .git/modules/.agents/kit
+   ```
